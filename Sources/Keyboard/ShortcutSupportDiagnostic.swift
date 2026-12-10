@@ -127,6 +127,7 @@ struct ShortcutSupportResult: Equatable {
         case .cycleInputSource: return "Switch input source"
         case .finderClipboard: return "Finder clipboard action"
         case .captureWindow: return "Window screenshot"
+        case .recordSelection: return "Selection screen recording"
         case .captureSelection: return "Frozen selection screenshot"
         }
     }

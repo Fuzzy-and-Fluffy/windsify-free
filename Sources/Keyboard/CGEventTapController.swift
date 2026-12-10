@@ -156,7 +156,10 @@ final class CGEventTapController {
     var shortcutDecisionObserver: ((CGEvent, KeyboardStroke, MappingContext, RuleDecision, Double) -> Void)?
 
     var isRunning: Bool {
-        eventTap != nil
+        guard let eventTap, let runLoopSource else { return false }
+        return CFMachPortIsValid(eventTap)
+            && CFRunLoopSourceIsValid(runLoopSource)
+            && CGEvent.tapIsEnabled(tap: eventTap)
     }
 
     init(
@@ -194,16 +197,24 @@ final class CGEventTapController {
         guard AXIsProcessTrusted() else {
             throw CGEventTapControllerError.accessibilityPermissionMissing
         }
-        guard eventTap == nil else {
-            throw CGEventTapControllerError.alreadyRunning
+        if isRunning {
+            return
         }
+        if let eventTap, CFMachPortIsValid(eventTap),
+           let runLoopSource, CFRunLoopSourceIsValid(runLoopSource) {
+            CGEvent.tapEnable(tap: eventTap, enable: true)
+            if isRunning { return }
+        }
+        // Dispose our stale resources before reserving a new owner. Never
+        // install a second tap alongside a disabled or invalid predecessor.
+        stop()
 
         Self.ownershipLock.lock()
         defer { Self.ownershipLock.unlock() }
 
         if let activeController = Self.activeController,
            activeController !== self,
-           activeController.isRunning {
+           activeController.eventTap != nil {
             throw CGEventTapControllerError.anotherControllerIsActive
         }
 
@@ -504,7 +515,7 @@ final class CGEventTapController {
             return nil
 
         case .openApplication, .finderClipboard, .closeFrontWindow,
-             .captureWindow, .captureSelection:
+             .captureWindow, .captureSelection, .recordSelection:
             return dispatchExtendedAction(
                 decision.action,
                 event: event,
