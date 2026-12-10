@@ -103,6 +103,7 @@ enum EngineAction: Equatable, Sendable {
     case closeFrontWindow
     case captureWindow
     case captureSelection
+    case recordSelection
 }
 
 enum FinderClipboardAction: Equatable, Sendable {
