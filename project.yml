@@ -36,7 +36,7 @@ targets:
       path: FreeApp/Info.plist
       properties:
         CFBundleDevelopmentRegion: en
-        CFBundleLocalizations: [en, zh-Hans, zh-Hant, zh-Hant-TW, zh-Hant-HK]
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, zh-Hant-TW, zh-Hant-HK, ja, de, ko, fr, es, pt-BR, it]
         CFBundleDisplayName: Windsify Free
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
@@ -49,8 +49,8 @@ targets:
         PRODUCT_MODULE_NAME: WindsifyMac
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: 1.4.24
-        CURRENT_PROJECT_VERSION: 122
+        MARKETING_VERSION: 1.4.25
+        CURRENT_PROJECT_VERSION: 123
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
       configs:

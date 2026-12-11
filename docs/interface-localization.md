@@ -1,7 +1,7 @@
 # Interface localization
 
-The official and Free targets bundle the same five complete tables: `en`,
-`zh-Hans`, `zh-Hant`, `zh-Hant-TW`, and `zh-Hant-HK`. Complete regional tables
+The official and Free targets bundle the same eight complete tables: `en`,
+`zh-Hans`, `zh-Hant`, `zh-Hant-TW`, `zh-Hant-HK`, `ja`, `de`, and `ko`. Complete regional tables
 make SwiftUI locale-based lookup and explicit `L10n.text` lookup use the same
 translation without requiring an application-specific fallback. Every table
 must have English key parity and preserve all format placeholders. Do not
@@ -23,7 +23,8 @@ welcome includes both Chinese scripts but does not repeat after an upgrade.
 Keyboard, window, trial, and license preferences remain independent.
 
 Guide destinations are `/guides` for English, `/zh/guides` for Simplified,
-`/zh-tw/guides` for Taiwan, and `/zh-hk/guides` for Hong Kong. The neutral
+`/zh-tw/guides` for Taiwan, `/zh-hk/guides` for Hong Kong, and `/ja/guides`,
+`/de/guides` and `/ko/guides` for Japanese, German and Korean. The neutral
 Traditional UI links to the Taiwan Traditional-script guide because there is
 no neutral site route; this does not change its localization identity.
 
@@ -64,3 +65,37 @@ Check real SwiftUI menu, settings, onboarding, permission explanations, and
 Shortcut Help in each language after building both targets. macOS-owned
 permission dialogs use the system's localization and are outside these tables.
 The Free source exporter includes all localization assets and this document.
+
+## Japanese, German and Korean (2026-12)
+
+These tables follow Apple's own macOS terminology in each language
+(アクセシビリティ / Bedienungshilfen / 손쉬운 사용, システム設定 /
+Systemeinstellungen / 시스템 설정). Key names inside shortcuts (Ctrl, Alt, Win,
+Home, End, F2) stay in English so they match the shortcut list. German uses the
+informal "du", as current German macOS does, and Apple's German key names in
+prose (Befehlstaste (⌘), Wahltaste (⌥)); the website writes Strg for the Windows
+Ctrl key, while the app keeps Ctrl to match its shortcut list. Japanese uses
+ウィンドウ in prose and keeps 「ウインドウ」 only when quoting Apple's menu name.
+Korean uses 창 for a window (윈도우 only inside a quoted Apple label) and 무료 체험
+for the Pro trial (체험판 implies a cut-down build). Japanese uses トライアル
+(無料トライアル on the site), German Testphase. The three bilingual first-launch
+labels (`Continue / 继续`, `Language / 语言`, `Continue / 继续 / 繼續`) keep their
+English value in every table, as in the Chinese tables. Every change to these tables follows the website's localization workflow
+(windsify-site `docs/l10n/README.md`): glossary, style guide and banned-term list
+per language live there. The tables have had an AI native-reader review but no
+human native-speaker review yet; the composed conflict sentence
+`%@ %@ and may overlap with Windsify Mac %@.` should be checked in the running
+app for each language.
+
+## French, Spanish, Brazilian Portuguese and Italian (2026-12)
+
+Made with the website's localization workflow (windsify-site `docs/l10n/README.md`); the
+per-language glossary, style guide and banned-term list are in windsify-site `docs/l10n/`.
+Register follows Apple's own support pages in each language: French uses vous, Spanish tú,
+Brazilian Portuguese você, Italian tu. Trial wording: fr « essai », es «prueba», pt-BR
+"período de teste", it "prova". Spanish is one neutral table (`es`) that Latin-American
+Macs also fall back to; where Apple's Spain and Latin-America labels differ, the Spain label
+is quoted (see glossary-es). Key names inside shortcuts stay as in English (Ctrl, Alt, Win,
+Home, End) to match the shortcut list, and "Ctrl" always means the Windows key; the Mac key is
+written Control/Contrôle. The tables have had an AI native-reader review and a Codex
+cross-review, not a human native-speaker review.

@@ -10,15 +10,23 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     case simplifiedChinese = "zh-Hans"
     case traditionalChineseTaiwan = "zh-Hant-TW"
     case traditionalChineseHongKong = "zh-Hant-HK"
+    case japanese = "ja"
+    case german = "de"
+    case korean = "ko"
+    case french = "fr"
+    case spanish = "es"
+    case brazilianPortuguese = "pt-BR"
+    case italian = "it"
 
     // Include script-only Traditional Chinese without assigning it a region.
-    static let supportedLocalizations = ["en", "zh-Hans", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK"]
+    static let supportedLocalizations = ["en", "zh-Hans", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "ja", "de", "ko", "fr", "es", "pt-BR", "it"]
 
     var id: String { rawValue }
 
     func resolvedIdentifier(preferredLanguages: [String] = Locale.preferredLanguages) -> String {
         switch self {
-        case .english, .simplifiedChinese, .traditionalChineseTaiwan, .traditionalChineseHongKong:
+        case .english, .simplifiedChinese, .traditionalChineseTaiwan, .traditionalChineseHongKong,
+             .japanese, .german, .korean, .french, .spanish, .brazilianPortuguese, .italian:
             return rawValue
         case .system:
             guard !preferredLanguages.isEmpty else { return "en" }
@@ -34,6 +42,13 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case "zh-Hans": path = "/zh/guides"
         case "zh-Hant-TW": path = "/zh-tw/guides"
         case "zh-Hant-HK": path = "/zh-hk/guides"
+        case "ja": path = "/ja/guides"
+        case "de": path = "/de/guides"
+        case "ko": path = "/ko/guides"
+        case "fr": path = "/fr/guides"
+        case "es": path = "/es/guides"
+        case "pt-BR": path = "/pt-br/guides"
+        case "it": path = "/it/guides"
         // A neutral Traditional UI keeps its identity; the Taiwan guide is a
         // readable Traditional-script destination until a neutral guide exists.
         case "zh-Hant": path = "/zh-tw/guides"
@@ -218,6 +233,13 @@ struct LanguageSettingsSection: View {
                 Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
                 Text(verbatim: "繁體中文（台灣）").tag(AppLanguage.traditionalChineseTaiwan)
                 Text(verbatim: "繁體中文（香港）").tag(AppLanguage.traditionalChineseHongKong)
+                Text(verbatim: "日本語").tag(AppLanguage.japanese)
+                Text(verbatim: "Deutsch").tag(AppLanguage.german)
+                Text(verbatim: "한국어").tag(AppLanguage.korean)
+                Text(verbatim: "Français").tag(AppLanguage.french)
+                Text(verbatim: "Español").tag(AppLanguage.spanish)
+                Text(verbatim: "Português (Brasil)").tag(AppLanguage.brazilianPortuguese)
+                Text(verbatim: "Italiano").tag(AppLanguage.italian)
                 Text(verbatim: "English").tag(AppLanguage.english)
             }
             if language.showsFirstLaunchChoice {

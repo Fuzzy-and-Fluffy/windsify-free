@@ -22,8 +22,13 @@ final class AppLanguageTests: XCTestCase {
             (["zh-Hant"], "zh-Hant"), (["zh-SG"], "zh-Hans"), (["zh"], "zh-Hans"),
             (["zh-Hant-TW"], "zh-Hant-TW"), (["zh-Hant-HK"], "zh-Hant-HK"),
             (["zh-Hans-TW"], "zh-Hans"), (["zh-Hant-CN"], "zh-Hant"),
-            (["de-DE", "zh-HK"], "zh-Hant-HK"), (["de-DE", "en", "zh-TW"], "en"),
-            (["de-DE", "zh"], "zh-Hans"), ([], "en")
+            (["ru-RU", "zh-HK"], "zh-Hant-HK"), (["ru-RU", "en", "zh-TW"], "en"),
+            (["ru-RU", "zh"], "zh-Hans"), ([], "en"),
+            (["ja-JP"], "ja"), (["ja"], "ja"), (["de-DE"], "de"), (["de-AT", "en"], "de"),
+            (["de-CH"], "de"), (["ko-KR"], "ko"), (["ko"], "ko"),
+            (["ru-RU", "ko-KR", "en"], "ko"), (["en", "ja-JP"], "en"),
+            (["fr-FR"], "fr"), (["fr-CA"], "fr"), (["es-ES"], "es"), (["es-MX"], "es"),
+            (["pt-BR"], "pt-BR"), (["it-IT"], "it"), (["ru-RU", "it-CH", "en"], "it")
         ]
         for (languages, expected) in preferences {
             XCTAssertEqual(AppLanguage.system.resolvedIdentifier(preferredLanguages: languages), expected, "\(languages)")
@@ -35,7 +40,9 @@ final class AppLanguageTests: XCTestCase {
 
     func testGuidesUseTheResolvedLanguageWithoutChangingNeutralScriptIdentity() {
         for (language, path) in [(AppLanguage.english, "/guides"), (.simplifiedChinese, "/zh/guides"),
-                                 (.traditionalChineseTaiwan, "/zh-tw/guides"), (.traditionalChineseHongKong, "/zh-hk/guides")] {
+                                 (.traditionalChineseTaiwan, "/zh-tw/guides"), (.traditionalChineseHongKong, "/zh-hk/guides"),
+                                 (.japanese, "/ja/guides"), (.german, "/de/guides"), (.korean, "/ko/guides"),
+                                 (.french, "/fr/guides"), (.spanish, "/es/guides"), (.brazilianPortuguese, "/pt-br/guides"), (.italian, "/it/guides")] {
             XCTAssertEqual(language.userGuideURL(preferredLanguages: ["en"]).path, path)
         }
         XCTAssertEqual(AppLanguage.system.userGuideURL(preferredLanguages: ["zh-HK"]).path, "/zh-hk/guides")
@@ -146,6 +153,10 @@ final class AppLanguageTests: XCTestCase {
         let bundle = Bundle.main
         XCTAssertEqual(L10n.text("Language", locale: Locale(identifier: "zh-Hans"), bundle: bundle), "语言")
         XCTAssertEqual(L10n.text("Language", locale: Locale(identifier: "en"), bundle: bundle), "Language")
+        for identifier in ["ja", "de", "ko", "fr", "es", "pt-BR", "it"] {
+            XCTAssertNotEqual(L10n.text("Language", locale: Locale(identifier: identifier), bundle: bundle), "Language", identifier)
+            XCTAssertEqual(L10n.text("Untranslated future message", locale: Locale(identifier: identifier), bundle: bundle), "Untranslated future message")
+        }
         XCTAssertEqual(L10n.text("Untranslated future message", locale: Locale(identifier: "zh-Hans"), bundle: bundle), "Untranslated future message")
         let englishURL = try XCTUnwrap(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
         let english = try XCTUnwrap(NSDictionary(contentsOf: englishURL) as? [String: String])
