@@ -72,7 +72,8 @@ and macOS, so Fn+Option+F4 remains the standard-function-key fallback.
 ## Interface languages
 
 Settings > General > Language offers English, Simplified Chinese, Traditional
-Chinese (Taiwan), Traditional Chinese (Hong Kong), and Follow System. Follow
+Chinese (Taiwan), Traditional Chinese (Hong Kong), Japanese, German, Korean, French, Spanish,
+Brazilian Portuguese, Italian, and Follow System. Follow
 System respects Apple's language-preference order, script and region, including
 a neutral Traditional Chinese resource for `zh-Hant`. Interface changes do not
 change keyboard settings. Existing choices persist, and upgrades never repeat
