@@ -8,10 +8,12 @@ changing macOS Modifier Keys settings and without requiring Karabiner-Elements.
 > **[windsify.com](https://windsify.com)** — one download, drag to Applications,
 > done. The free keyboard layer below is yours forever; an optional one-time
 > **Windsify Pro** adds Finder file operations, window management, and system
-> shortcuts. Every download includes a 14-day Pro trial that falls back to Free.
+> shortcuts. The signed download from windsify.com (also attached to this
+> repository's Releases) includes a 14-day Pro trial that falls back to Free.
 >
 > This repository is the buildable source of the free layer, for anyone who
-> wants to read or compile it themselves.
+> wants to read or compile it themselves. A build from this source contains
+> the free layer only, with no Pro trial.
 
 Included behavior:
 
