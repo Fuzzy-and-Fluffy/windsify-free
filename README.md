@@ -52,7 +52,9 @@ Pro retains ordinary Windows mappings in confirmed main views and uses supported
 terminal adapters. Its VS Code setup enables selection-aware Ctrl+C copy/interrupt
 and Ctrl+V paste; choose Set up VS Code terminal, then Developer: Reload Window.
 Codex and Claude Pro terminals use explicit copy/paste chords and keep Ctrl+C
-interrupt. Pro preserves native text input when pane focus is unknown.
+interrupt. Codex and Claude Pro use ordinary chat shortcuts when pane focus is
+unknown, so a missed terminal may receive copy instead of interrupt. Other Pro
+editors, including VS Code, keep native input when focus is unknown.
 Pane detection and terminal adapters are private Pro implementation and are not
 included in the public Free source.
 
@@ -101,7 +103,7 @@ xcodebuild -project WindsifyFree.xcodeproj \
   CODE_SIGNING_ALLOWED=NO test
 ```
 
-For a source build of the immutable `v1.4.20` tag, generate the project as
+For a source build of the immutable `v1.4.25` tag, generate the project as
 above, then explicitly set its release version and build number:
 
 ```sh
@@ -109,13 +111,13 @@ xcodebuild -project WindsifyFree.xcodeproj \
   -scheme WindsifyFree \
   -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO \
-  MARKETING_VERSION=1.4.20 CURRENT_PROJECT_VERSION=115 build
+  MARKETING_VERSION=1.4.25 CURRENT_PROJECT_VERSION=123 build
 ```
 
 The project specification contains historical source-build defaults; those
 defaults do not identify the official release. The official packaging workflow
 sets these values explicitly. This command makes the source-built app display
-`1.4.20 (115)` without changing the published tag or the signed download.
+`1.4.25 (123)` without changing the published tag or the signed download.
 
 The first run requires macOS Accessibility permission. Menu-key support may
 also require Input Monitoring permission. Review the source and build it
@@ -128,4 +130,7 @@ Copyright © 2026 Wondering Works.
 
 Windsify Free is licensed under GNU GPL version 3 only. See [LICENSE](LICENSE).
 The separately distributed Windsify Pro product is not included in this
-repository.
+repository. The signed DMG attached to this repository's Releases is the
+official Windsify app: it is built from the private Windsify codebase, contains
+Pro under the Wondering Works commercial EULA, and is not a build of this
+source.
