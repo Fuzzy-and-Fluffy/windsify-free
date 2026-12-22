@@ -201,6 +201,7 @@ enum AccessibilityContextMenuController {
 final class ApplicationMenuKeyController {
     typealias ShowMenuHandler = () -> Bool
 
+    var mappingEnabled = true
     var permitsApplication: (String?) -> Bool = { !CodeEditorPolicy.contains($0) }
     private let showMenu: ShowMenuHandler
     private var manager: IOHIDManager?
@@ -311,7 +312,7 @@ final class ApplicationMenuKeyController {
         usage: UInt32,
         integerValue: CFIndex
     ) {
-        guard permitsApplication(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else {
+        guard mappingEnabled, permitsApplication(NSWorkspace.shared.frontmostApplication?.bundleIdentifier) else {
             pressTracker = ApplicationMenuKeyPressTracker()
             return
         }

@@ -137,7 +137,7 @@ final class ShortcutSupportModel: ObservableObject {
             auxiliaryKeyType: nil, auxiliaryState: nil, source: "live-keyboard-service")
         metadata += ["Live application: \(context.bundleIdentifier ?? "unknown")",
                      "Live focus: \(context.editorInputContext.rawValue)",
-                     "Context lookup ms: \(Int(contextMilliseconds))",
+                     "Context lookup ms: \(String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), contextMilliseconds))",
                      "Live secure input: \(context.isSecureInput)",
                      "Live excluded: \(context.keyboardMappingExcluded)"]
         complete(.init(title: "Chat shortcut captured", explanation:

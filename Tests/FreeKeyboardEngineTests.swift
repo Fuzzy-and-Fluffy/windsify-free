@@ -161,4 +161,160 @@ final class FreeKeyboardEngineTests: XCTestCase {
             )
         )
     }
+
+    func testUnmappedTypingFastPathAcceptsExactlyBareAndShiftLetters() {
+        var accepted: [KeyboardStroke] = []
+        for stroke in KeyboardDecisionTable.allStrokes
+            where UnmappedTypingFastPath.passesThrough(stroke) {
+            accepted.append(stroke)
+        }
+
+        var expected: [KeyboardStroke] = []
+        for keyCode in KeyboardDecisionTable.letterKeyCodes {
+            for phase in [KeyPhase.down, .up] {
+                for modifiers: Set<KeyModifier> in [[], [.shift]] {
+                    expected.append(
+                        KeyboardStroke(
+                            keyCode: keyCode,
+                            phase: phase,
+                            modifiers: modifiers
+                        )
+                    )
+                }
+            }
+        }
+
+        XCTAssertEqual(accepted.count, 26 * 2 * 2)
+        XCTAssertEqual(
+            Set(accepted.map(KeyboardDecisionTable.describe)),
+            Set(expected.map(KeyboardDecisionTable.describe))
+        )
+    }
+
+    func testFreePassesFastPathTypingThroughInEveryContext() {
+        XCTAssertEqual(
+            KeyboardDecisionTable.fastPathViolations(
+                contexts: KeyboardDecisionTable.contexts,
+                evaluate: { engine.evaluate($0, context: $1) }
+            ),
+            []
+        )
+    }
+}
+
+/// Every key code, modifier combination and phase, plus application/focus
+/// contexts covering each Free and Pro policy branch. Shared by the Free and
+/// Pro engine tests that lock the typing fast path.
+enum KeyboardDecisionTable {
+    // Literal ANSI letter key codes, independent of UnmappedTypingFastPath.
+    static let letterKeyCodes: [UInt16] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17,
+        31, 32, 34, 35, 37, 38, 40, 45, 46,
+    ]
+
+    static let modifierSets: [Set<KeyModifier>] = {
+        let all = KeyModifier.allCases
+        var result: [Set<KeyModifier>] = []
+        for mask in 0..<(1 << all.count) {
+            var modifiers: Set<KeyModifier> = []
+            for (index, modifier) in all.enumerated()
+                where mask & (1 << index) != 0 {
+                modifiers.insert(modifier)
+            }
+            result.append(modifiers)
+        }
+        return result
+    }()
+
+    static let allStrokes: [KeyboardStroke] = {
+        var result: [KeyboardStroke] = []
+        for keyCode in UInt16(0)...UInt16(255) {
+            for phase in [KeyPhase.down, .up, .flagsChanged] {
+                for modifiers in modifierSets {
+                    result.append(
+                        KeyboardStroke(
+                            keyCode: keyCode,
+                            phase: phase,
+                            modifiers: modifiers
+                        )
+                    )
+                }
+            }
+        }
+        return result
+    }()
+
+    static let contexts: [MappingContext] = {
+        let bundleIdentifiers: [String?] = [
+            nil,
+            "com.apple.TextEdit",
+            "com.apple.finder",
+            "com.apple.Terminal",
+            "com.googlecode.iterm2",
+            "com.google.Chrome",
+            "com.apple.Safari",
+            "com.microsoft.rdc.macos",
+            "com.microsoft.VSCode",
+            "com.todesktop.230313mzl4w4u92",
+            "com.apple.dt.Xcode",
+            "com.openai.codex",
+            "com.anthropic.claudefordesktop",
+        ]
+        var result: [MappingContext] = []
+        for bundleIdentifier in bundleIdentifiers {
+            for isTextInput in [false, true] {
+                for isSecureInput in [false, true] {
+                    for focus in [
+                        EditorInputContext.unknown, .textInput, .terminal,
+                    ] {
+                        for isEmbeddedTerminal in [false, true] {
+                            for bridge in [false, true] {
+                                for excluded in [false, true] {
+                                    result.append(
+                                        MappingContext(
+                                            bundleIdentifier: bundleIdentifier,
+                                            isTextInput: isTextInput,
+                                            isSecureInput: isSecureInput,
+                                            isEmbeddedTerminal: isEmbeddedTerminal,
+                                            editorInputContext: focus,
+                                            vscodeTerminalBridgeEnabled: bridge,
+                                            keyboardMappingExcluded: excluded
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }()
+
+    static func describe(_ stroke: KeyboardStroke) -> String {
+        let modifiers = stroke.modifiers.map(\.rawValue).sorted()
+            .joined(separator: "+")
+        return "\(stroke.keyCode)/\(stroke.phase)/[\(modifiers)]"
+    }
+
+    /// Returns every (stroke, context) pair that the fast path passes before
+    /// Accessibility but that the engine would not pass through unchanged.
+    static func fastPathViolations(
+        contexts: [MappingContext],
+        evaluate: (KeyboardStroke, MappingContext) -> RuleDecision
+    ) -> [String] {
+        var violations: [String] = []
+        for stroke in allStrokes
+            where UnmappedTypingFastPath.passesThrough(stroke) {
+            for context in contexts {
+                let decision = evaluate(stroke, context)
+                if decision.action != .passThrough {
+                    violations.append(
+                        "\(describe(stroke)) in \(context): \(decision.ruleID)"
+                    )
+                }
+            }
+        }
+        return violations
+    }
 }

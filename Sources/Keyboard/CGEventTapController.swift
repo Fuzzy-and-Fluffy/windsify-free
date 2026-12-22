@@ -153,6 +153,7 @@ final class CGEventTapController {
     /// untouched; false bypasses mapping; true consumes the test event.
     var shortcutTestHandler: ((CGEventType, CGEvent) -> Bool?)?
     /// Passive observer for an explicitly armed, single-shortcut support check.
+    var windowsKeySearchEnabled = true
     var shortcutDecisionObserver: ((CGEvent, KeyboardStroke, MappingContext, RuleDecision, Double) -> Void)?
 
     var isRunning: Bool {
@@ -421,6 +422,14 @@ final class CGEventTapController {
         }
 
         if passesThroughBeforeContext(stroke, originalKeyCode: (type == .keyDown || type == .keyUp) ? rawKeyCode : nil) {
+            if UnmappedTypingFastPath.passesThrough(stroke) {
+                // Same bookkeeping as an evaluated pass-through below: a held
+                // letter stays native if Control is added before key-up.
+                if type == .keyDown {
+                    nativeTransactions.begin(rawKeyCode)
+                }
+                return Unmanaged.passUnretained(event)
+            }
             if !engine.preservesCodeEditorKeyboard(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
                 Self.normalizeNativeShiftSelectionEvent(event, stroke: stroke)
             }
@@ -538,8 +547,8 @@ final class CGEventTapController {
     }
 
     /// Updates modifier-only Windows-key tracking before any potentially slow
-    /// Accessibility query. Non-Command modifier changes and plain
-    /// Shift+Arrow are guaranteed to leave through the tap immediately.
+    /// Accessibility query. Non-Command modifier changes, plain Shift+Arrow
+    /// and bare or Shift-only letters leave through the tap immediately.
     func passesThroughBeforeContext(_ stroke: KeyboardStroke) -> Bool {
         passesThroughBeforeContext(stroke, originalKeyCode: nil)
     }
@@ -554,7 +563,7 @@ final class CGEventTapController {
         }
 
         if stroke.phase == .flagsChanged {
-            if shouldOpenSpotlight {
+            if shouldOpenSpotlight && windowsKeySearchEnabled {
                 let context = contextProvider()
                 if engine.permitsHostShortcut(in: context) {
                     DispatchQueue.main.async { [applicationOpener] in
@@ -562,6 +571,10 @@ final class CGEventTapController {
                     }
                 }
             }
+            return true
+        }
+
+        if UnmappedTypingFastPath.passesThrough(stroke) {
             return true
         }
 
