@@ -1,7 +1,60 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import WindsifyMac
 
 final class AppLanguageTests: XCTestCase {
+    func testSharedPickerIncludesEveryLanguageWithDistinctNativeNames() {
+        XCTAssertEqual(Set(AppLanguage.pickerOptions), Set(AppLanguage.allCases))
+        XCTAssertEqual(AppLanguage.pickerOptions.count, AppLanguage.allCases.count)
+        XCTAssertEqual(AppLanguage.traditionalChineseTaiwan.nativeName, "繁體中文（台灣）")
+        XCTAssertEqual(AppLanguage.traditionalChineseHongKong.nativeName, "繁體中文（香港）")
+    }
+
+    @MainActor
+    func testFreshInstallPickerChoicesPersistWithoutChangingOtherSettings() throws {
+        for choice in AppLanguage.allCases {
+            let suite = "WindsifyFirstLaunchTests.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set("owned-fixture", forKey: "unrelatedTestPreference")
+            let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
+            XCTAssertTrue(store.showsFirstLaunchChoice)
+            XCTAssertEqual(store.selection, .english)
+            store.select(choice)
+            store.dismissFirstLaunchChoice()
+            XCTAssertFalse(store.showsFirstLaunchChoice)
+            XCTAssertEqual(defaults.string(forKey: AppLanguageStore.preferenceKey), choice.rawValue)
+            let reopened = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
+            XCTAssertEqual(reopened.selection, choice)
+            XCTAssertFalse(reopened.showsFirstLaunchChoice)
+            XCTAssertEqual(defaults.string(forKey: "unrelatedTestPreference"), "owned-fixture")
+            if choice == .system {
+                XCTAssertEqual(reopened.selection.resolvedIdentifier(preferredLanguages: ["zh-TW"]), "zh-Hant-TW")
+                XCTAssertEqual(reopened.selection.resolvedIdentifier(preferredLanguages: ["zh-HK"]), "zh-Hant-HK")
+            }
+        }
+    }
+
+    func testPickerPreservesSettingsOrder() {
+        XCTAssertEqual(AppLanguage.pickerOptions, [
+            .system, .simplifiedChinese, .traditionalChineseTaiwan,
+            .traditionalChineseHongKong, .japanese, .german, .korean,
+            .french, .spanish, .brazilianPortuguese, .italian, .english
+        ])
+        XCTAssertEqual(Set(AppLanguage.pickerOptions.map(\.nativeName)).count, AppLanguage.allCases.count)
+    }
+
+    func testFirstLaunchLabelsResolveInEveryShippedLocalization() throws {
+        for identifier in AppLanguage.supportedLocalizations {
+            let path = try XCTUnwrap(Bundle.main.path(forResource: identifier, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            for key in ["Language / 语言 / 語言", "Continue / 继续 / 繼續"] {
+                XCTAssertEqual(bundle.localizedString(forKey: key, value: "MISSING", table: nil), key, identifier)
+            }
+        }
+    }
+
     func testDynamicServiceMessagesTranslateWithoutChangingDiagnostics() {
         let locale = Locale(identifier: "zh-Hans")
         let raw = "Polar is temporarily busy. Try again in 12 seconds."
@@ -194,3 +247,84 @@ final class AppLanguageTests: XCTestCase {
         }
     }
 }
+
+#if canImport(Sparkle)
+extension AppLanguageTests {
+    /// Opt-in evidence only; normal gates never create screenshots or show windows.
+    @MainActor
+    func testFirstLaunchLanguageScreenshots() throws {
+        guard let directory = ProcessInfo.processInfo.environment["WINDSIFY_LANGUAGE_SCREENSHOTS"] else { return }
+        XCTAssertTrue(InputRuntimeSafety.isTestHost)
+        guard CGSessionCopyCurrentDictionary() != nil else {
+            XCTFail("Onboarding screenshots require a macOS GUI session. Rerun this test in the desktop session.")
+            return
+        }
+        _ = NSApplication.shared
+        let output = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for identifier in ["en", "zh-Hant"] {
+            let suite = "WindsifyLanguageScreenshots.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let language = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
+            XCTAssertTrue(language.showsFirstLaunchChoice)
+            // A fresh install preselects English; show the zh-Hant state only after that choice is made.
+            if identifier == "zh-Hant" { language.select(.traditionalChineseTaiwan) }
+            let fixture = LanguageScreenshotFixture()
+            let state = AppState(
+                windowEngine: fixture, keyboardEngine: fixture,
+                windowCommandHandler: fixture, windowPlacementConfigurer: fixture,
+                accessibilityAuthorizer: fixture, conflictDiagnostics: fixture,
+                launchAtLoginManager: fixture, productAccessService: fixture,
+                defaults: defaults
+            )
+            // Match WindsifyMacApp's onboarding scene: 520 pt wide, content-sized height.
+            let view = AccessibilityOnboardingView(appState: state)
+                .environmentObject(language)
+                .environment(\.locale, language.locale)
+                .frame(width: 520)
+            let host = NSHostingView(rootView: view)
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.setContentSize(host.fittingSize)
+            host.layoutSubtreeIfNeeded()
+            defer { window.close() }
+            try saveLanguageScreenshot(host, to: output.appendingPathComponent("\(identifier)-closed.png"))
+            print("Onboarding \(identifier): \(host.bounds.size)")
+            XCTAssertFalse(fixture.isRunning)
+        }
+    }
+
+    @MainActor
+    private func saveLanguageScreenshot(_ view: NSView, to url: URL) throws {
+        let bitmap = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+        try png.write(to: url)
+    }
+}
+
+@MainActor
+private final class LanguageScreenshotFixture: AppEngineControlling, WindowCommandHandling,
+    WindowPlacementConfiguring, AccessibilityAuthorizing, ConflictDiagnosing,
+    LaunchAtLoginManaging, ProductAccessServicing {
+    var isRunning = false
+    nonisolated var isTrusted: Bool { false }
+    nonisolated var isEnabled: Bool { false }
+    var windowFillArea: WindowFillArea = .keepDockVisible
+    func start() throws { XCTFail("Screenshot must not start input engines") }
+    func stop() {}
+    func perform(_ command: WindowCommand) throws { XCTFail("Screenshot must not move windows") }
+    nonisolated func requestAccess() { XCTFail("Screenshot must not request permissions") }
+    nonisolated func scan() -> [ConflictFinding] { [] }
+    nonisolated func setEnabled(_ enabled: Bool) throws { XCTFail("Screenshot must not change login settings") }
+    func currentSnapshot() -> ProductAccessSnapshot {
+        ProductAccessSnapshot(state: .expired(.trialEnded), hasStoredLicense: false, message: nil)
+    }
+    func validateStoredLicense() async -> ProductAccessSnapshot { currentSnapshot() }
+    func activateLicense(key: String, label: String) async -> ProductAccessSnapshot { currentSnapshot() }
+    func deactivateLicense() async -> ProductAccessSnapshot { currentSnapshot() }
+    func removeStoredLicense() -> ProductAccessSnapshot { currentSnapshot() }
+}
+#endif

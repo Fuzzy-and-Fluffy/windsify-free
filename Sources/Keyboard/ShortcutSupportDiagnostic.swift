@@ -88,6 +88,11 @@ struct ShortcutSupportResult: Equatable {
                         outcome: "different-shortcut", sample: sample,
                         ruleID: decision.ruleID, output: actionDescription(decision.action))
         }
+        if decision.ruleID == "native.disabled" {
+            return Self(title: "This mapping is disabled",
+                        explanation: "Shortcuts → Advanced Features → Customize each mapping",
+                        outcome: "mapping-disabled", sample: sample, ruleID: decision.ruleID, output: nil)
+        }
         if decision.action == .passThrough || decision.action == .suppress {
             return Self(title: "This shortcut has no replacement here",
                         explanation: "Windsify would leave this key to the app, or it is not supported in this preview. Send us the result and we can investigate without asking you to collect technical details.",

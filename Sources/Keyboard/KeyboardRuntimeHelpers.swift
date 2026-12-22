@@ -20,6 +20,28 @@ struct NativeKeyboardTransactionStore {
     }
 }
 
+/// Ordinary typing that no Free or Pro rule maps in any application, focus,
+/// secure-input or remote-desktop context: a bare or Shift-only letter key.
+/// The event adapter passes these before any Accessibility focus query, so
+/// typing never waits on a slow AX tree. Tests lock that every engine still
+/// passes these strokes through in every context.
+enum UnmappedTypingFastPath {
+    static let letterKeyCodes: Set<UInt16> = [
+        MacKeyCode.a, MacKeyCode.b, MacKeyCode.c, MacKeyCode.d, MacKeyCode.e,
+        MacKeyCode.f, MacKeyCode.g, MacKeyCode.h, MacKeyCode.i, MacKeyCode.j,
+        MacKeyCode.k, MacKeyCode.l, MacKeyCode.m, MacKeyCode.n, MacKeyCode.o,
+        MacKeyCode.p, MacKeyCode.q, MacKeyCode.r, MacKeyCode.s, MacKeyCode.t,
+        MacKeyCode.u, MacKeyCode.v, MacKeyCode.w, MacKeyCode.x, MacKeyCode.y,
+        MacKeyCode.z,
+    ]
+
+    static func passesThrough(_ stroke: KeyboardStroke) -> Bool {
+        (stroke.phase == .down || stroke.phase == .up)
+            && letterKeyCodes.contains(stroke.keyCode)
+            && (stroke.modifiers.isEmpty || stroke.modifiers == [.shift])
+    }
+}
+
 /// Classifies Accessibility metadata without reading an element's text value.
 /// Web editors frequently expose a generic role plus editable/settable
 /// metadata instead of a native AXTextField or AXTextArea role.

@@ -66,6 +66,62 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         XCTAssertEqual(contextQueryCount, 0)
     }
 
+    func testTypingFastPathNeverQueriesAccessibilityContext() throws {
+        var contextQueryCount = 0
+        let controller = CGEventTapController(
+            contextProvider: {
+                contextQueryCount += 1
+                return MappingContext(isTextInput: true)
+            }
+        )
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+
+        for keyCode in UnmappedTypingFastPath.letterKeyCodes.sorted() {
+            for phase in [KeyPhase.down, .up] {
+                for flags: CGEventFlags in [[], [.maskShift], [.maskAlphaShift]] {
+                    let event = try XCTUnwrap(
+                        CGEvent(
+                            keyboardEventSource: source,
+                            virtualKey: CGKeyCode(keyCode),
+                            keyDown: phase == .down
+                        )
+                    )
+                    event.flags = flags
+                    let stroke = try XCTUnwrap(
+                        CGEventTapController.keyboardStroke(
+                            from: event,
+                            type: phase == .down ? .keyDown : .keyUp
+                        )
+                    )
+                    XCTAssertTrue(
+                        controller.passesThroughBeforeContext(
+                            stroke,
+                            originalKeyCode: keyCode
+                        )
+                    )
+                }
+                // Positive control: any other modifier still reaches the
+                // context-aware policy.
+                for modifiers: Set<KeyModifier> in [
+                    [.control], [.control, .shift], [.option],
+                    [.option, .shift], [.command], [.function],
+                ] {
+                    XCTAssertFalse(
+                        controller.passesThroughBeforeContext(
+                            KeyboardStroke(
+                                keyCode: keyCode,
+                                phase: phase,
+                                modifiers: modifiers
+                            ),
+                            originalKeyCode: keyCode
+                        )
+                    )
+                }
+            }
+        }
+        XCTAssertEqual(contextQueryCount, 0)
+    }
+
     func testOnlyCompletedCommandTapQueriesContextOnModifierFastPath() {
         var contextQueryCount = 0
         let controller = CGEventTapController(
