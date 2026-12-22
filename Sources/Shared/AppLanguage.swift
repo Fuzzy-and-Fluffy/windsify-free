@@ -23,6 +23,30 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// Keep Settings and first launch in the same order.
+    static let pickerOptions: [AppLanguage] = [
+        .system, .simplifiedChinese, .traditionalChineseTaiwan,
+        .traditionalChineseHongKong, .japanese, .german, .korean,
+        .french, .spanish, .brazilianPortuguese, .italian, .english
+    ]
+
+    var nativeName: String {
+        switch self {
+        case .system: return "Follow System"
+        case .english: return "English"
+        case .simplifiedChinese: return "简体中文"
+        case .traditionalChineseTaiwan: return "繁體中文（台灣）"
+        case .traditionalChineseHongKong: return "繁體中文（香港）"
+        case .japanese: return "日本語"
+        case .german: return "Deutsch"
+        case .korean: return "한국어"
+        case .french: return "Français"
+        case .spanish: return "Español"
+        case .brazilianPortuguese: return "Português (Brasil)"
+        case .italian: return "Italiano"
+        }
+    }
+
     func resolvedIdentifier(preferredLanguages: [String] = Locale.preferredLanguages) -> String {
         switch self {
         case .english, .simplifiedChinese, .traditionalChineseTaiwan, .traditionalChineseHongKong,
@@ -220,6 +244,18 @@ struct FirstLaunchLanguageChoice: View {
     }
 }
 
+struct LanguagePickerOptions: View {
+    var body: some View {
+        ForEach(AppLanguage.pickerOptions) { option in
+            if option == .system {
+                Text("Follow System").tag(option)
+            } else {
+                Text(verbatim: option.nativeName).tag(option)
+            }
+        }
+    }
+}
+
 struct LanguageSettingsSection: View {
     @EnvironmentObject private var language: AppLanguageStore
 
@@ -229,18 +265,7 @@ struct LanguageSettingsSection: View {
             Picker("Language", selection: Binding(
                 get: { language.selection }, set: { language.select($0) }
             )) {
-                Text("Follow System").tag(AppLanguage.system)
-                Text(verbatim: "简体中文").tag(AppLanguage.simplifiedChinese)
-                Text(verbatim: "繁體中文（台灣）").tag(AppLanguage.traditionalChineseTaiwan)
-                Text(verbatim: "繁體中文（香港）").tag(AppLanguage.traditionalChineseHongKong)
-                Text(verbatim: "日本語").tag(AppLanguage.japanese)
-                Text(verbatim: "Deutsch").tag(AppLanguage.german)
-                Text(verbatim: "한국어").tag(AppLanguage.korean)
-                Text(verbatim: "Français").tag(AppLanguage.french)
-                Text(verbatim: "Español").tag(AppLanguage.spanish)
-                Text(verbatim: "Português (Brasil)").tag(AppLanguage.brazilianPortuguese)
-                Text(verbatim: "Italiano").tag(AppLanguage.italian)
-                Text(verbatim: "English").tag(AppLanguage.english)
+                LanguagePickerOptions()
             }
             if language.showsFirstLaunchChoice {
                 Button("Continue / 继续 / 繼續") { language.dismissFirstLaunchChoice() }

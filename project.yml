@@ -49,8 +49,8 @@ targets:
         PRODUCT_MODULE_NAME: WindsifyMac
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: 1.4.25
-        CURRENT_PROJECT_VERSION: 123
+        MARKETING_VERSION: 1.4.26
+        CURRENT_PROJECT_VERSION: 124
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
       configs:
@@ -69,6 +69,7 @@ targets:
       - Tests/ConflictDiagnosticsTests.swift
       - Tests/ShortcutSupportTests.swift
       - Tests/SpotlightActivationTests.swift
+      - Tests/SpotlightMenuActivationTests.swift
       - Tests/SearchProviderTests.swift
     dependencies:
       - target: WindsifyFree

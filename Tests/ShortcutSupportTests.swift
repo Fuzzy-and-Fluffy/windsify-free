@@ -70,6 +70,16 @@ final class ShortcutSupportTests: XCTestCase {
         return event
     }
 
+    func testDisabledMappingPreviewPointsToCustomization() {
+        let model = makeModel()
+        model.evaluate = { _ in RuleDecision(ruleID: "native.disabled", action: .passThrough) }
+        model.start()
+        _ = model.intercept(type: .keyDown, event: event())
+        XCTAssertEqual(model.result?.outcome, "mapping-disabled")
+        XCTAssertEqual(model.result?.ruleID, "native.disabled")
+        _ = model.intercept(type: .keyUp, event: event(down: false))
+    }
+
     func testLiveClaudeCheckObservesOneActualDecisionWithoutChangingEvent() {
         let model = makeModel()
         model.kind = .liveChat
@@ -82,13 +92,13 @@ final class ShortcutSupportTests: XCTestCase {
         let decision = KeyboardMappingEngine().evaluate(stroke, context: context)
         XCTAssertNil(model.intercept(type: .keyDown, event: key))
         XCTAssertTrue(model.isListening)
-        model.observeLive(event: key, stroke: stroke, context: context, decision: decision, contextMilliseconds: 76)
+        model.observeLive(event: key, stroke: stroke, context: context, decision: decision, contextMilliseconds: 0.427)
         XCTAssertEqual(model.result?.ruleID, "generic.control-to-command")
         XCTAssertEqual(model.result?.outcome, "live-decision-captured")
         XCTAssertEqual(key.flags, originalFlags)
         XCTAssertEqual(key.getIntegerValueField(.eventSourceUserData), 0)
         XCTAssertTrue(model.report.contains("Live focus: unknown"))
-        XCTAssertTrue(model.report.contains("Context lookup ms: 76"))
+        XCTAssertTrue(model.report.components(separatedBy: "\n").contains("Context lookup ms: 0.427"))
         XCTAssertFalse(model.report.contains("Preview context: standard text input"))
         XCTAssertFalse(model.isListening)
         let report = model.report
