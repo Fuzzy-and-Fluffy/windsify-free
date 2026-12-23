@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import Foundation
 
@@ -5,6 +6,21 @@ enum FreeAccessibilityStatus: Equatable {
     case granted
     case notGranted
 }
+
+protocol FreeInputEngine: AnyObject {
+    var isRunning: Bool { get }
+    func start() throws
+    func stop()
+}
+
+extension CGEventTapController: FreeInputEngine {}
+
+protocol FreeMenuEngine: AnyObject {
+    func start(requestAccess: Bool) throws
+    func stop()
+}
+
+extension ApplicationMenuKeyController: FreeMenuEngine {}
 
 @MainActor
 final class FreeAppState: ObservableObject {
@@ -22,13 +38,17 @@ final class FreeAppState: ObservableObject {
     @Published private(set) var codeEditorMigrationMessage: String?
     let shortcutSupport = ShortcutSupportModel()
 
-    private let keyboardController: CGEventTapController
-    private let applicationMenuKeyController: ApplicationMenuKeyController
+    private let keyboardController: any FreeInputEngine
+    private let applicationMenuKeyController: any FreeMenuEngine
     private let accessibilityAuthorizer: any AccessibilityAuthorizing
     private let conflictDiagnostics: any ConflictDiagnosing
     private let launchAtLoginManager: any LaunchAtLoginManaging
     private let defaults: UserDefaults
+    private let isActive: @MainActor () -> Bool
+    private var menuAccessPending = false
+    private var showingKeyboardError = false
     private var hasActivated = false
+    private var healthSubscription: AnyCancellable?
 
     init(
         accessibilityAuthorizer: any AccessibilityAuthorizing =
@@ -37,15 +57,18 @@ final class FreeAppState: ObservableObject {
             ConflictDiagnostics(),
         launchAtLoginManager: any LaunchAtLoginManaging =
             SystemLaunchAtLoginManager(),
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        keyboard: any FreeInputEngine = CGEventTapController(),
+        menu: any FreeMenuEngine = ApplicationMenuKeyController(),
+        isActive: @escaping @MainActor () -> Bool = { NSApplication.shared.isActive }
     ) {
         self.accessibilityAuthorizer = accessibilityAuthorizer
         self.conflictDiagnostics = conflictDiagnostics
         self.launchAtLoginManager = launchAtLoginManager
+        self.isActive = isActive
         self.defaults = defaults
-        keyboardController = CGEventTapController()
-        keyboardController.windowActionsEnabled = false
-        applicationMenuKeyController = ApplicationMenuKeyController()
+        keyboardController = keyboard
+        applicationMenuKeyController = menu
 
         keyboardTranslationEnabled = defaults.object(
             forKey: PreferenceKey.keyboardTranslationEnabled
@@ -54,13 +77,16 @@ final class FreeAppState: ObservableObject {
             ? .granted
             : .notGranted
         launchAtLoginEnabled = launchAtLoginManager.isEnabled
-        keyboardController.shortcutTestHandler = { [weak shortcutSupport] type, event in
-            MainActor.assumeIsolated { shortcutSupport?.intercept(type: type, event: event) }
-        }
-        keyboardController.shortcutDecisionObserver = { [weak shortcutSupport] event, stroke, context, decision, milliseconds in
-            MainActor.assumeIsolated {
-                shortcutSupport?.observeLive(event: event, stroke: stroke, context: context,
-                                             decision: decision, contextMilliseconds: milliseconds)
+        if let keyboardController = keyboard as? CGEventTapController {
+            keyboardController.windowActionsEnabled = false
+            keyboardController.shortcutTestHandler = { [weak shortcutSupport] type, event in
+                MainActor.assumeIsolated { shortcutSupport?.intercept(type: type, event: event) }
+            }
+            keyboardController.shortcutDecisionObserver = { [weak shortcutSupport] event, stroke, context, decision, milliseconds in
+                MainActor.assumeIsolated {
+                    shortcutSupport?.observeLive(event: event, stroke: stroke, context: context,
+                                                 decision: decision, contextMilliseconds: milliseconds)
+                }
             }
         }
         shortcutSupport.statusProvider = { [weak self] in
@@ -83,10 +109,22 @@ final class FreeAppState: ObservableObject {
         relevantConflicts.contains { $0.blocksKeyboardTranslation }
     }
 
+    func startMonitoring(_ checks: AnyPublisher<Void, Never>) {
+        healthSubscription = checks.sink { [weak self] in
+            guard let self, self.keyboardTranslationEnabled else { return }
+            let trusted = self.accessibilityAuthorizer.isTrusted
+            guard trusted != (self.accessibilityStatus == .granted)
+                    || (trusted && !self.keyboardController.isRunning)
+                    || (trusted && self.menuAccessPending && self.isActive()) else { return }
+            self.refresh()
+        }
+        refresh()
+    }
+
     func activate() {
         guard !InputRuntimeSafety.isTestHost else { return }
         guard !hasActivated else {
-            refresh()
+            settingsDidAppear()
             return
         }
         hasActivated = true
@@ -97,16 +135,21 @@ final class FreeAppState: ObservableObject {
                 }
             } catch { codeEditorMigrationMessage = error.localizedDescription }
         }
+        settingsDidAppear()
+    }
+
+    func settingsDidAppear() {
+        menuAccessPending = keyboardTranslationEnabled
         refresh()
     }
 
-    func refresh() {
+    func refresh(userInitiated: Bool = false) {
         accessibilityStatus = accessibilityAuthorizer.isTrusted
             ? .granted
             : .notGranted
         conflicts = conflictDiagnostics.scan()
         launchAtLoginEnabled = launchAtLoginManager.isEnabled
-        reconcileKeyboardEngine()
+        reconcileKeyboardEngine(userInitiated: userInitiated)
     }
 
     func setKeyboardTranslationEnabled(_ isEnabled: Bool) {
@@ -115,15 +158,16 @@ final class FreeAppState: ObservableObject {
             isEnabled,
             forKey: PreferenceKey.keyboardTranslationEnabled
         )
-        reconcileKeyboardEngine()
+        reconcileKeyboardEngine(userInitiated: true)
     }
 
     func requestAccessibilityAccess() {
         accessibilityAuthorizer.requestAccess()
-        refresh()
+        refresh(userInitiated: true)
     }
 
     func setLaunchAtLoginEnabled(_ isEnabled: Bool) {
+        showingKeyboardError = false
         do {
             try launchAtLoginManager.setEnabled(isEnabled)
             launchAtLoginEnabled = launchAtLoginManager.isEnabled
@@ -135,10 +179,12 @@ final class FreeAppState: ObservableObject {
     }
 
     func clearError() {
+        showingKeyboardError = false
         lastErrorMessage = nil
     }
 
-    private func reconcileKeyboardEngine() {
+    private func reconcileKeyboardEngine(userInitiated: Bool) {
+        if userInitiated { menuAccessPending = keyboardTranslationEnabled }
         let shouldRun = keyboardTranslationEnabled
             && accessibilityStatus == .granted
             && !keyboardIsBlockedByConflicts
@@ -154,15 +200,21 @@ final class FreeAppState: ObservableObject {
             if !keyboardController.isRunning {
                 try keyboardController.start()
             }
-            // The ordinary event tap remains the engine's required owner.
-            // Menu-key HID support is best-effort and must not disable Free
-            // shortcuts if Input Monitoring is unavailable.
-            try? applicationMenuKeyController.start()
-            keyboardEngineIsRunning = true
-            lastErrorMessage = nil
+            keyboardEngineIsRunning = keyboardController.isRunning
+            guard keyboardEngineIsRunning else { return }
+            if showingKeyboardError { clearError() }
+
+            // Menu actions need not activate the app. Only deferred requests
+            // wait for the foreground. Consume before calling HID to avoid re-entry.
+            let requestAccess = menuAccessPending && (userInitiated || isActive())
+            if requestAccess { menuAccessPending = false }
+            try? applicationMenuKeyController.start(requestAccess: requestAccess)
         } catch {
             keyboardEngineIsRunning = false
-            lastErrorMessage = error.localizedDescription
+            if userInitiated {
+                showingKeyboardError = true
+                lastErrorMessage = error.localizedDescription
+            }
         }
     }
 }

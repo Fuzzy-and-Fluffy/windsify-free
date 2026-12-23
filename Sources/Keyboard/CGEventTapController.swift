@@ -149,6 +149,11 @@ final class CGEventTapController {
     /// pass through instead of invoking the window controller.
     var windowActionsEnabled = true
 
+    /// Optional multi-event command owner. Only sees physical strokes after
+    /// support capture and existing native/replacement transactions.
+    var commandHandler: ((KeyboardStroke, Bool) -> Bool)?
+    var commandInterrupted: (() -> Void)?
+
     /// Explicit, short-lived support preview. nil leaves normal processing
     /// untouched; false bypasses mapping; true consumes the test event.
     var shortcutTestHandler: ((CGEventType, CGEvent) -> Bool?)?
@@ -330,6 +335,7 @@ final class CGEventTapController {
         event: CGEvent
     ) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            commandInterrupted?()
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
             }
@@ -342,6 +348,7 @@ final class CGEventTapController {
         }
 
         if let suppress = shortcutTestHandler?(type, event) {
+            commandInterrupted?()
             windowsKeyTapTracker = WindowsKeyTapTracker()
             return suppress ? nil : Unmanaged.passUnretained(event)
         }
@@ -418,6 +425,11 @@ final class CGEventTapController {
            ) {
             // Do not overwrite an unreleased target or pass through a new
             // physical key-down whose later key-up belongs to that target.
+            return nil
+        }
+
+        if commandHandler?(physicalStroke, event.getIntegerValueField(.keyboardEventAutorepeat) != 0) == true {
+            _ = windowsKeyTapTracker.observe(stroke)
             return nil
         }
 
