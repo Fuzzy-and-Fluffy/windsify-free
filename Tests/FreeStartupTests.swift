@@ -277,6 +277,31 @@ final class FreeStartupTests: XCTestCase {
         XCTAssertEqual(tap.starts, 0)
     }
 
+    func testMenuNamesAutomaticStartupFailureUntilItRecovers() {
+        tap.fails = true
+        let state = launch()
+        XCTAssertNil(state.lastErrorMessage)
+        XCTAssertEqual(state.menuStatus, "Stopped")
+        tap.fails = false
+        checks.send(())
+        XCTAssertNil(state.menuStatus)
+    }
+
+    func testMenuNamesWhatBlocksEnabledShortcuts() {
+        access.isTrusted = false
+        let state = launch()
+        XCTAssertEqual(state.menuStatus, "Waiting for permission")
+        access.isTrusted = true
+        diagnostics.findings = [
+            ConflictFinding(id: "test", title: "", message: "", recommendation: "",
+                            severity: .blocking, affectedCapabilities: [.keyboardTranslation])
+        ]
+        checks.send(())
+        XCTAssertEqual(state.menuStatus, "Paused by conflict")
+        state.setKeyboardTranslationEnabled(false)
+        XCTAssertNil(state.menuStatus)
+    }
+
     func testHostedLaunchHasNoLiveChecks() {
         XCTAssertNil(InputHealthChecks.live())
     }

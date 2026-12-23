@@ -91,6 +91,10 @@ private struct FreeMenuBarView: View {
             )
         )
 
+        if let status = appState.menuStatus {
+            Text(L10n.text(status))
+        }
+
         Divider()
 
         Button("Settings…") {
