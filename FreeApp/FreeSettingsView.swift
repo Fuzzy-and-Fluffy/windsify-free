@@ -23,7 +23,7 @@ struct FreeSettingsView: View {
                 )
 
                 LabeledContent("Keyboard engine") {
-                    Text(L10n.text(engineStatus))
+                    Text(L10n.text(appState.engineStatus))
                 }
 
                 if appState.accessibilityStatus == .notGranted {
@@ -139,19 +139,6 @@ struct FreeSettingsView: View {
         } message: {
             Text(L10n.message(appState.lastErrorMessage ?? "Unknown error"))
         }
-    }
-
-    private var engineStatus: String {
-        if appState.keyboardEngineIsRunning {
-            return "Running"
-        }
-        if appState.keyboardIsBlockedByConflicts {
-            return "Paused by conflict"
-        }
-        if appState.accessibilityStatus == .notGranted {
-            return "Waiting for permission"
-        }
-        return "Stopped"
     }
 
     private func shortcut(_ keys: String, _ action: String) -> some View {

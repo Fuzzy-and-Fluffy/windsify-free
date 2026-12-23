@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import IOKit.hid
 
@@ -442,19 +443,22 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
     private let hostIdentifierOverride: String?
     private let connectedKeyboardsOverride: Set<ModifierKeyboardIdentity>?
     private let globalDomainOverride: [String: Any]?
+    private let commandRunner: ((String, [String]) -> String?)?
 
     init(
         fileManager: FileManager = .default,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         hostIdentifierOverride: String? = nil,
         connectedKeyboardsOverride: Set<ModifierKeyboardIdentity>? = nil,
-        globalDomainOverride: [String: Any]? = nil
+        globalDomainOverride: [String: Any]? = nil,
+        commandRunner: ((String, [String]) -> String?)? = nil
     ) {
         self.fileManager = fileManager
         self.homeDirectory = homeDirectory
         self.hostIdentifierOverride = hostIdentifierOverride
         self.connectedKeyboardsOverride = connectedKeyboardsOverride
         self.globalDomainOverride = globalDomainOverride
+        self.commandRunner = commandRunner
     }
 
     func snapshot() -> ConflictSnapshot {
@@ -502,29 +506,35 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
         return results
     }
 
+    // Read in process: this scan repeats while a conflict blocks startup,
+    // and spawning ps took about half of its time on the main thread.
     private func runningProcessNames() -> Set<String> {
-        guard let output = runReadOnlyProcess(
-            executable: "/bin/ps",
-            arguments: ["-axo", "comm="]
-        ) else {
-            return []
-        }
-
-        return Set(
-            output
-                .split(whereSeparator: \.isNewline)
-                .map {
-                    URL(fileURLWithPath: String($0))
-                        .lastPathComponent
-                        .lowercased()
-                }
+        let estimate = proc_listallpids(nil, 0)
+        guard estimate > 0 else { return [] }
+        var pids = [pid_t](repeating: 0, count: Int(estimate) + 64)
+        let count = proc_listallpids(
+            &pids, Int32(pids.count * MemoryLayout<pid_t>.stride)
         )
+        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        let size = UInt32(buffer.count)
+        var names: Set<String> = []
+        for pid in pids.prefix(Int(max(count, 0))) where pid > 0 {
+            // Some processes withhold their path but still report a name.
+            guard proc_pidpath(pid, &buffer, size) > 0
+                    || proc_name(pid, &buffer, size) > 0 else { continue }
+            names.insert(
+                URL(fileURLWithPath: String(cString: buffer))
+                    .lastPathComponent
+                    .lowercased()
+            )
+        }
+        return names
     }
 
     private func hidutilUserKeyMappingCount() -> Int {
-        guard let output = runReadOnlyProcess(
-            executable: "/usr/bin/hidutil",
-            arguments: ["property", "--get", "UserKeyMapping"]
+        let run = commandRunner ?? runReadOnlyProcess
+        guard let output = run(
+            "/usr/bin/hidutil", ["property", "--get", "UserKeyMapping"]
         ) else {
             return 0
         }
@@ -623,8 +633,8 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
     }
 
     private func runReadOnlyProcess(
-        executable: String,
-        arguments: [String]
+        _ executable: String,
+        _ arguments: [String]
     ) -> String? {
         let process = Process()
         let standardOutput = Pipe()

@@ -306,6 +306,26 @@ final class ConflictDiagnosticsTests: XCTestCase {
             true
         )
     }
+
+    func testScanListsProcessesWithoutSpawningPs() {
+        var executables: [String] = []
+        let snapshot = SystemConflictSnapshotProvider(
+            hostIdentifierOverride: "test-host",
+            connectedKeyboardsOverride: [],
+            globalDomainOverride: [:],
+            commandRunner: { executable, _ in
+                executables.append(executable)
+                return nil
+            }
+        ).snapshot()
+
+        XCTAssertEqual(executables, ["/usr/bin/hidutil"])
+        // The running test host is a known-present control for the listing.
+        XCTAssertTrue(snapshot.runningProcessNames.contains(
+            ProcessInfo.processInfo.processName.lowercased()
+        ))
+        XCTAssertTrue(snapshot.runningProcessNames.contains("launchd"))
+    }
 }
 
 private struct StubSnapshotProvider: ConflictSnapshotProviding {

@@ -109,6 +109,24 @@ final class FreeAppState: ObservableObject {
         relevantConflicts.contains { $0.blocksKeyboardTranslation }
     }
 
+    var engineStatus: String {
+        if keyboardEngineIsRunning {
+            return "Running"
+        }
+        if keyboardIsBlockedByConflicts {
+            return "Paused by conflict"
+        }
+        if accessibilityStatus == .notGranted {
+            return "Waiting for permission"
+        }
+        return "Stopped"
+    }
+
+    // Automatic startup failures raise no alert, so the menu names the state.
+    var menuStatus: String? {
+        keyboardTranslationEnabled && !keyboardEngineIsRunning ? engineStatus : nil
+    }
+
     func startMonitoring(_ checks: AnyPublisher<Void, Never>) {
         healthSubscription = checks.sink { [weak self] in
             guard let self, self.keyboardTranslationEnabled else { return }
