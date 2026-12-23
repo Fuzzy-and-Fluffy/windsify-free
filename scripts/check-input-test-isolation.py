@@ -34,9 +34,25 @@ def check_listener_entry_guards(root):
     print("Input listener wiring gate: all real listener entry points guarded", flush=True)
 
 
+def check_free_startup(root):
+    # Inspect the checkout here, never from inside the staged XCTest host.
+    source = (root / "FreeApp/WindsifyFreeApp.swift").read_text()
+    initializer = re.search(
+        r"struct\s+WindsifyFreeApp\s*:\s*App\s*\{.*?\binit\s*\(\s*\)\s*\{([^{}]*)\}",
+        source, re.S,
+    )
+    if not initializer or not re.search(
+        r"^\s*_appState\s*=\s*Self\.launchState\(\s*FreeAppState\(\),\s*"
+        r"checks:\s*InputHealthChecks\.live\(\)\s*\)\s*$", initializer[1], re.M,
+    ):
+        raise RuntimeError("Free App initializer must wire eager keyboard startup")
+    print("Free App initializer: eager startup wired", flush=True)
+
+
 def main():
     root = Path(__file__).resolve().parent.parent
     check_listener_entry_guards(root)
+    check_free_startup(root)
     verify_root = Path(os.environ.get("WINDSIFY_VERIFY_ROOT", "/private/tmp"))
     verify_root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="windsify-input-guard-", dir=verify_root) as folder:

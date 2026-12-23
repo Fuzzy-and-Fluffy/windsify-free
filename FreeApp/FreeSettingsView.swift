@@ -78,7 +78,7 @@ struct FreeSettingsView: View {
                     }
 
                     Button("Refresh compatibility status") {
-                        appState.refresh()
+                        appState.refresh(userInitiated: true)
                     }
                 }
             }

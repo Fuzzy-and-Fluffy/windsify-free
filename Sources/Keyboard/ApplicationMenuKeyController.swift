@@ -224,12 +224,17 @@ final class ApplicationMenuKeyController {
 
     func start() throws {
         try InputRuntimeSafety.requireInteractiveInput()
+        try start(requestAccess: true)
+    }
+
+    func start(requestAccess: Bool) throws {
+        try InputRuntimeSafety.requireInteractiveInput()
         guard manager == nil else {
             return
         }
 
         let access = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)
-        if access == kIOHIDAccessTypeUnknown {
+        if requestAccess && access == kIOHIDAccessTypeUnknown {
             _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
         }
         guard IOHIDCheckAccess(kIOHIDRequestTypeListenEvent)

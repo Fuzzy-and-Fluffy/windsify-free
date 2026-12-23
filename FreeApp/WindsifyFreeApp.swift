@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 private enum FreeWindowID {
     static let settings = "free-settings"
@@ -39,7 +40,15 @@ struct WindsifyFreeApp: App {
             hasExistingInstallation: AppLanguageStore.hasExistingInstallation()
         )
         _language = StateObject(wrappedValue: languageStore)
-        _appState = StateObject(wrappedValue: FreeAppState())
+        _appState = Self.launchState(FreeAppState(), checks: InputHealthChecks.live())
+    }
+
+    // A login or background launch may never materialize a settings view.
+    static func launchState(
+        _ state: FreeAppState, checks: AnyPublisher<Void, Never>?
+    ) -> StateObject<FreeAppState> {
+        if let checks { state.startMonitoring(checks) }
+        return StateObject(wrappedValue: state)
     }
 
     var body: some Scene {
@@ -89,7 +98,7 @@ private struct FreeMenuBarView: View {
         }
 
         Button("Refresh Status") {
-            appState.refresh()
+            appState.refresh(userInitiated: true)
         }
 
         Divider()
