@@ -46,16 +46,15 @@ final class SearchProviderStore: ObservableObject {
 struct SearchProviderPicker: View {
     @ObservedObject private var store = SearchProviderStore.shared
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
-        Picker(L10n.text("Windows key search"), selection: Binding(
+        Picker(L10n.text(SettingCopy.searchKey.title, locale: locale), selection: Binding(
             get: { store.selection }, set: { store.select($0) }
         )) {
             ForEach(SearchProvider.allCases) { provider in
                 Text(provider.name).tag(provider)
             }
         }
-        Text(L10n.text("The Windows key opens your selected search app. Pro Win+S uses the same choice. Spotlight is the default. Raycast must be installed. Existing system and Raycast shortcuts stay unchanged."))
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 }

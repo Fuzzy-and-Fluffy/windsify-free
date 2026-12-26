@@ -27,6 +27,9 @@
 "Bottom-left quarter" = "左下1/4";
 "Bottom-right quarter" = "右下1/4";
 "Browser F5 / Shift+F5" = "ブラウザのF5 / Shift+F5";
+"Browser Ctrl+H" = "ブラウザのCtrl+H";
+"History" = "履歴";
+"History in browsers; ⌘H elsewhere" = "ブラウザでは履歴、その他は⌘H";
 "Buy Windsify Pro" = "Windsify Proを購入";
 "Buy Windsify Pro…" = "Windsify Proを購入…";
 "Cancel" = "キャンセル";
@@ -40,7 +43,7 @@
 "Close the active window" = "アクティブなウィンドウを閉じる";
 "Compatibility" = "互換性";
 "Conflict Diagnostics" = "競合診断";
-"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify pauses keyboard translation instead of changing it." = "競合チェックは読み取り専用です。Karabiner、hidutil、またはmacOSの修飾キーの割り当てが重複している場合、Windsifyはそれらを変更せずにキーボード変換を一時停止します。";
+"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify warns or pauses keyboard translation instead of changing it." = "競合チェックは読み取り専用です。Karabiner、hidutil、またはmacOSの修飾キーの割り当てが重複している場合、Windsifyはそれらを変更せずに警告するか、キーボード変換を一時停止します。";
 "Conflicts" = "競合";
 "Consume event" = "イベントを遮断";
 "Copy / Cut / Paste" = "コピー / 切り取り / 貼り付け";
@@ -65,17 +68,12 @@
 "Drag title bar to top" = "タイトルバーを上端にドラッグ";
 "Edition" = "エディション";
 "Email feedback stays private unless you give us permission to publish it." = "メールでのフィードバックは、公開の許可をいただかない限り非公開のままです。";
-"Enable Keyboard" = "キーボードを有効にする";
 "Enable Window Management" = "ウィンドウ管理を有効にする";
-"Enable Windows keyboard shortcuts" = "Windowsキーボードショートカットを有効にする";
-"Enable shortcuts and drag-to-edge snapping" = "ショートカットと画面端へのドラッグによるスナップを有効にする";
 "Engine Error" = "エンジンエラー";
 "Enter a license key before activating." = "アクティベートする前にライセンスキーを入力してください。";
 "Enter the license key from Polar to activate Pro on this Mac." = "Polarで受け取ったライセンスキーを入力して、このMacでProをアクティベートしてください。";
 "Feedback & Public Reviews" = "フィードバックと公開レビュー";
 "Fill" = "最大化";
-"Fill stops at the Dock and keeps it unobstructed." = "最大化したウィンドウはDockの手前までに収まり、Dockを隠しません。";
-"Fill uses the space behind the Dock while keeping the menu bar available." = "最大化したウィンドウはDockの背後の領域も使い、メニューバーは使える状態のままにします。";
 "Finder / Lock Mac" = "Finder / Macをロック";
 "Finder clipboard action" = "Finderのクリップボード操作";
 "Finish Accessibility Setup…" = "アクセシビリティの設定を完了…";
@@ -92,7 +90,6 @@
 "Karabiner compatibility mode is active. Windsify has released overlapping Command-based window shortcuts so Home and End remain text navigation keys." = "Karabiner互換モードが有効です。HomeとEndをテキスト移動キーとして使えるよう、Windsifyは重複するCommandベースのウィンドウショートカットを解放しました。";
 "Keep Dock visible" = "Dockを表示したままにする";
 "Keep this window active. The test stops after one shortcut or 10 seconds." = "このウィンドウをアクティブにしたままにしてください。テストはショートカットを1回受け取るか、10秒経過すると終了します。";
-"Keyboard (advanced)" = "キーボード（詳細）";
 "Keyboard engine" = "キーボードエンジン";
 "Keyboard engine: %@" = "キーボードエンジン：%@";
 "Keyboard shortcuts paused by a conflict" = "競合によりキーボードショートカットが一時停止中";
@@ -118,7 +115,6 @@
 "Matching Command shortcut" = "対応するCommandショートカット";
 "Maximize height" = "高さを最大化";
 "Maximize or upper quarter" = "最大化または上側1/4";
-"Maximized window area" = "最大化時のウィンドウ領域";
 "Minimize all" = "すべて最小化";
 "Move by word or paragraph" = "単語または段落単位で移動";
 "Move copied files" = "コピーしたファイルを移動";
@@ -227,7 +223,7 @@
 "Shortcut help" = "ショートカットヘルプ";
 "Shortcuts" = "ショートカット";
 "Special-function key" = "特殊機能キー";
-"Standard function keys, including media rows" = "標準のファンクションキー（メディアキーの列を含む）";
+"Media keys work normally; hold Fn or change the macOS setting for F1–F12" = "メディアキーは通常どおり動作します。F1〜F12 は Fn を押すか macOS の設定で使えます";
 "Start or end of the line" = "行の先頭または末尾";
 "Still need help?" = "まだ解決しませんか？";
 "Stopped" = "停止中";
@@ -279,7 +275,6 @@
 "This license does not grant access to Windsify. The attempted seat was released." = "このライセンスではWindsifyを利用できません。使用しようとした利用枠を解放しました。";
 "This license is no longer active in Polar — it may have been removed, refunded, or moved to another Mac. Enter a license key to activate this Mac again, or manage your devices in Polar." = "このライセンスはPolarで有効ではなくなりました。削除、返金、または別のMacへの移行が行われた可能性があります。ライセンスキーを入力してこのMacを再度アクティベートするか、Polarでデバイスを管理してください。";
 "This license is no longer active." = "このライセンスは有効ではなくなりました。";
-"This mode applies to all keyboards on this Mac. Ctrl+Space stays available to your chosen app; Win+Space switches the input source. Windsify Mac never records the text you type." = "このモードはこのMacのすべてのキーボードに適用されます。Ctrl+Spaceは選択したアプリで引き続き使用でき、Win+Spaceで入力ソースを切り替えます。Windsify Macが入力したテキストを記録することはありません。";
 "This shortcut has no replacement here" = "このショートカットには代わりの操作がありません";
 "To close a window, hold Option (Alt) and press F4. On a MacBook, you may also need to hold Fn (Globe). The report already includes what your Mac received." = "ウィンドウを閉じるには、Option（Alt）キーを押しながらF4を押します。MacBookでは、Fn（地球儀）キーも押す必要がある場合があります。Macが受け取った内容はすでにレポートに含まれています。";
 "Too many activation attempts. Wait briefly and try again." = "アクティベーションの試行回数が多すぎます。少し待ってからもう一度お試しください。";
@@ -310,8 +305,6 @@
 "Window screenshot" = "ウィンドウのスクリーンショット";
 "Window shortcuts must start on the main thread." = "ウィンドウショートカットはメインスレッドで開始する必要があります。";
 "Window snapping, multi-display moves, and Windows window shortcuts are Pro features." = "ウィンドウのスナップ、ディスプレイ間の移動、Windowsのウィンドウショートカットは、Proの機能です。";
-"Windows keyboard essentials" = "Windowsキーボードの基本機能";
-"Windows keyboard shortcuts" = "Windowsキーボードショートカット";
 "Windows shortcuts are switched off. Turn them on below to use this shortcut in other apps." = "Windowsショートカットはオフになっています。ほかのアプリでこのショートカットを使うには、下でオンにしてください。";
 "Windsify Free is active" = "Windsify Freeが有効です";
 "Windsify Free remains active. Activate a license to restore Pro features." = "Windsify Freeは引き続き有効です。Pro機能を再び使うには、ライセンスをアクティベートしてください。";
@@ -357,13 +350,10 @@
 "Language / 语言" = "Language / 语言";
 
 /* VS Code terminal compatibility */
-"Use native keyboard shortcuts in VS Code" = "VS Codeではネイティブのキーボードショートカットを使用";
-"Windsify leaves VS Code keyboard shortcuts unchanged." = "WindsifyはVS Codeのキーボードショートカットを変更しません。";
 "VS Code: Ctrl+C copies in the editor and stays native in the terminal. Use Ctrl+Shift+C/V to copy/paste in the terminal. If focus cannot be identified, Control shortcuts pass through unchanged." = "VS Code：Ctrl+Cはエディタではコピー、ターミナルでは本来の動作になります。ターミナルでのコピー/貼り付けにはCtrl+Shift+C/Vを使用してください。フォーカスを特定できない場合、Controlショートカットはそのまま渡されます。";
 "Custom VS Code keybindings can change these actions. Remove any older terminal Cmd+C/V remapping before using automatic handling." = "VS Codeのカスタムキーバインドによってこれらの動作が変わる場合があります。自動処理を使う前に、ターミナル用の古いCmd+C/Vの割り当てを削除してください。";
 
 /* VS Code Windows terminal setup */
-"VS Code: Windows shortcuts in the editor; terminal Control keys are handled by VS Code." = "VS Code：エディタではWindowsショートカット、ターミナルのControlキーはVS Codeが処理します。";
 "Set up Windows terminal shortcuts: Ctrl+C copies and clears a selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Windows風のターミナルショートカットを設定：Ctrl+Cは選択範囲をコピーして選択を解除し、何も選択されていないときは中断します。Ctrl+Vで貼り付けます。Ctrl+Shift+C/Vも使えます。";
 "Setup adds a removable block to the default VS Code profile and backs up the original file. It overrides older terminal copy/paste bindings while installed, including Cmd+C/V. These VS Code bindings remain active when Windsify is off." = "設定すると、VS Codeのデフォルトプロファイルに削除可能なブロックを追加し、元のファイルをバックアップします。インストール中は、Cmd+C/Vを含むターミナルの古いコピー/貼り付けのキーバインドよりも優先されます。これらのVS CodeのキーバインドはWindsifyがオフのときも有効なままです。";
 "Set up VS Code terminal" = "VS Codeのターミナルを設定";
@@ -412,13 +402,10 @@
 "Live check: your shortcut runs normally. Only one ChatGPT or Claude Ctrl+C or Ctrl+V decision is kept in memory. No text, selection or clipboard content is collected." = "ライブチェック：ショートカットは通常どおり実行されます。メモリに保持されるのは、ChatGPTまたはClaudeでのCtrl+CまたはCtrl+Vの判定1件だけです。テキスト、選択範囲、クリップボードの内容は収集されません。";
 
 // Automatic VS Code integration
-"Automatically configure VS Code terminal" = "VS Codeのターミナルを自動設定";
-"Ctrl+C copies and clears a terminal selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Ctrl+Cはターミナルの選択範囲をコピーして選択を解除し、何も選択されていないときは中断します。Ctrl+Vで貼り付けます。Ctrl+Shift+C/Vも使えます。";
 "Open VS Code once. Terminal support will be configured automatically." = "VS Codeを一度開いてください。ターミナルサポートが自動的に設定されます。";
 "VS Code terminal support is configured automatically. No window reload is normally needed." = "VS Codeのターミナルサポートは自動的に設定されます。通常、ウィンドウの再読み込みは不要です。";
 "Automatic VS Code terminal support is off. Windsify terminal bindings have been removed." = "VS Codeのターミナル自動サポートはオフです。Windsifyのターミナル用キーバインドは削除されました。";
 
-"Pro automatically configures your local VS Code profiles and backs up existing shortcuts. Turning this off removes Windsify's terminal bindings. Custom user-data directories on the internal disk are also supported. Workspace shortcut overrides may require review." = "Proは、このMac上のVS Codeプロファイルを自動的に設定し、既存のショートカットをバックアップします。オフにすると、Windsifyのターミナル用キーバインドが削除されます。内蔵ディスク上のカスタムユーザーデータディレクトリにも対応しています。ワークスペースでショートカットを上書きしている場合は確認が必要なことがあります。";
 
 "Some VS Code instances could not be configured. Their terminal shortcuts remain native." = "一部のVS Codeインスタンスを設定できませんでした。それらのターミナルショートカットは本来の動作のままです。";
 
@@ -431,8 +418,6 @@
 "Spotlight could not open" = "Spotlightを開けませんでした";
 "Windsify cannot open Spotlight because Show Spotlight search is disabled or its shortcut is unavailable. In System Settings > Keyboard > Keyboard Shortcuts > Spotlight, enable Show Spotlight search and choose a shortcut that does not conflict with input-source switching, then try again." = "「Spotlight検索を表示」がオフになっているか、そのショートカットを使用できないため、WindsifyはSpotlightを開けません。「システム設定」＞「キーボード」＞「キーボードショートカット」＞「Spotlight」で「Spotlight検索を表示」をオンにし、入力ソースの切り替えと競合しないショートカットを選択してから、もう一度お試しください。";
 "Windsify could not send the configured Spotlight shortcut. Restart Windsify and try again. You can still open Spotlight from the menu bar." = "Windsifyは設定されたSpotlightのショートカットを送信できませんでした。Windsifyを再起動して、もう一度お試しください。メニューバーからSpotlightを開くこともできます。";
-"Windows key search" = "Windowsキーで検索";
-"The Windows key opens your selected search app. Pro Win+S uses the same choice. Spotlight is the default. Raycast must be installed. Existing system and Raycast shortcuts stay unchanged." = "Windowsキーを押すと、選択した検索アプリが開きます。ProのWin+Sも同じ設定を使用します。デフォルトはSpotlightです。Raycastを使うにはインストールが必要です。既存のシステムとRaycastのショートカットは変更されません。";
 "Raycast could not open" = "Raycastを開けませんでした";
 "Raycast is not installed or its app identity could not be verified. Install Raycast from raycast.com, or choose Spotlight in Windsify settings, then try again." = "Raycastがインストールされていないか、アプリの識別情報を検証できませんでした。raycast.comからRaycastをインストールするか、Windsifyの設定でSpotlightを選択してから、もう一度お試しください。";
 "Raycast could not be activated. Open Raycast from Applications and try again, or choose Spotlight in Windsify settings." = "Raycastをアクティブにできませんでした。「アプリケーション」フォルダからRaycastを開いてもう一度お試しいただくか、Windsifyの設定でSpotlightを選択してください。";
@@ -495,3 +480,16 @@
 "This mapping is disabled" = "この割り当てはオフです";
 "Shortcuts \u2192 Advanced Features \u2192 Customize each mapping" = "ショートカット → 高度な機能 → 割り当てを個別に変更";
 "Delete" = "削除";
+
+/* Settings page */
+"Keyboard" = "キーボード";
+"VS Code" = "VS Code";
+"Use Windows shortcuts" = "Windowsのショートカットを使う";
+"Win key alone opens" = "Winキーだけで開く";
+"Windsify never records what you type." = "Windsifyは入力した文字を記録しません。";
+"When a window is maximized" = "ウィンドウを最大化したとき";
+"Let VS Code use its own shortcuts" = "VS Code独自のショートカットを使う";
+"Arrange windows with Win+Arrow keys or by dragging to a screen edge" = "Win+矢印キーか画面の端へのドラッグでウィンドウを配置";
+"Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "VS CodeのターミナルでCtrl+C、Ctrl+Vでコピー＆ペースト";
+"Adds shortcut settings to VS Code and removes them when turned off." = "VS Codeにショートカット設定を追加し、オフにすると削除します。";
+"Turn On" = "オンにする";

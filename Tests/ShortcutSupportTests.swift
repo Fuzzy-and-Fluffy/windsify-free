@@ -242,6 +242,26 @@ final class ShortcutSupportTests: XCTestCase {
         XCTAssertNil(model.result?.ruleID)
     }
 
+    func testMediaKeysReportNativeExceptF4CloseChords() {
+        func media(_ keyType: Int32, _ flags: NSEvent.ModifierFlags) -> CGEvent {
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: flags,
+                               timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                               data1: (Int(keyType) << 16) | (0xA << 8), data2: 0)!.cgEvent!
+        }
+        for (keyType, flags, ruleID): (Int32, NSEvent.ModifierFlags, String) in [
+            (0, [.control], "native.media-key"), // Ctrl+Volume Up
+            (13, [.option], "generic.alt-f4"),   // Alt+Launchpad (F4)
+        ] as [(Int32, NSEvent.ModifierFlags, String)] {
+            let model = makeModel()
+            // The shared Free engine, as in both editions' default preview.
+            model.evaluate = { KeyboardMappingEngine().evaluate($0, context: MappingContext(isTextInput: true)) }
+            model.kind = .anotherShortcut
+            model.start()
+            XCTAssertEqual(model.intercept(type: CGEventType(rawValue: 14)!, event: media(keyType, flags)), true)
+            XCTAssertEqual(model.result?.ruleID, ruleID)
+        }
+    }
+
     func testReportDoesNotReadEventCharacters() {
         let model = makeModel()
         model.start()

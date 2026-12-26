@@ -27,6 +27,9 @@
 "Bottom-left quarter" = "왼쪽 아래 1/4";
 "Bottom-right quarter" = "오른쪽 아래 1/4";
 "Browser F5 / Shift+F5" = "브라우저 F5 / Shift+F5";
+"Browser Ctrl+H" = "브라우저 Ctrl+H";
+"History" = "방문 기록";
+"History in browsers; ⌘H elsewhere" = "브라우저에서는 방문 기록, 그 외에는 ⌘H";
 "Buy Windsify Pro" = "Windsify Pro 구매";
 "Buy Windsify Pro…" = "Windsify Pro 구매…";
 "Cancel" = "취소";
@@ -40,7 +43,7 @@
 "Close the active window" = "활성 창 닫기";
 "Compatibility" = "호환성";
 "Conflict Diagnostics" = "충돌 진단";
-"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify pauses keyboard translation instead of changing it." = "충돌 검사는 읽기 전용입니다. Karabiner, hidutil 또는 macOS 보조 키 매핑이 겹치면 Windsify는 해당 설정을 변경하지 않고 단축키 변환을 일시 정지합니다.";
+"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify warns or pauses keyboard translation instead of changing it." = "충돌 검사는 읽기 전용입니다. Karabiner, hidutil 또는 macOS 보조 키 매핑이 겹치면 Windsify는 해당 설정을 변경하지 않고 경고하거나 단축키 변환을 일시 정지합니다.";
 "Conflicts" = "충돌";
 "Consume event" = "이벤트 처리(앱에 전달 안 함)";
 "Copy / Cut / Paste" = "복사 / 잘라내기 / 붙여넣기";
@@ -65,17 +68,12 @@
 "Drag title bar to top" = "제목 막대를 위쪽으로 드래그";
 "Edition" = "에디션";
 "Email feedback stays private unless you give us permission to publish it." = "이메일 피드백은 게시를 허락하지 않는 한 비공개로 유지됩니다.";
-"Enable Keyboard" = "키보드 켜기";
 "Enable Window Management" = "창 관리 켜기";
-"Enable Windows keyboard shortcuts" = "Windows 키보드 단축키 켜기";
-"Enable shortcuts and drag-to-edge snapping" = "단축키 및 가장자리로 드래그해 창 분할하기 켜기";
 "Engine Error" = "엔진 오류";
 "Enter a license key before activating." = "활성화하기 전에 라이선스 키를 입력하세요.";
 "Enter the license key from Polar to activate Pro on this Mac." = "이 Mac에서 Pro를 활성화하려면 Polar에서 받은 라이선스 키를 입력하세요.";
 "Feedback & Public Reviews" = "피드백 및 공개 리뷰";
 "Fill" = "채우기";
-"Fill stops at the Dock and keeps it unobstructed." = "채우기는 Dock 앞에서 멈추어 Dock을 가리지 않습니다.";
-"Fill uses the space behind the Dock while keeping the menu bar available." = "채우기는 메뉴 막대는 그대로 둔 채 Dock 뒤 공간까지 사용합니다.";
 "Finder / Lock Mac" = "Finder 열기 / Mac 잠그기";
 "Finder clipboard action" = "Finder 클립보드 동작";
 "Finish Accessibility Setup…" = "손쉬운 사용 설정 완료…";
@@ -92,7 +90,6 @@
 "Karabiner compatibility mode is active. Windsify has released overlapping Command-based window shortcuts so Home and End remain text navigation keys." = "Karabiner 호환 모드가 활성화되어 있습니다. Home 및 End 키가 텍스트 탐색 키로 유지되도록 Windsify가 겹치는 Command 기반 창 단축키를 해제했습니다.";
 "Keep Dock visible" = "Dock 표시 유지";
 "Keep this window active. The test stops after one shortcut or 10 seconds." = "이 창을 활성 상태로 유지하세요. 테스트는 단축키 하나를 입력하거나 10초가 지나면 종료됩니다.";
-"Keyboard (advanced)" = "키보드(고급)";
 "Keyboard engine" = "키보드 엔진";
 "Keyboard engine: %@" = "키보드 엔진: %@";
 "Keyboard shortcuts paused by a conflict" = "충돌로 키보드 단축키가 일시 정지됨";
@@ -118,7 +115,6 @@
 "Matching Command shortcut" = "대응하는 Command 단축키";
 "Maximize height" = "높이 최대화";
 "Maximize or upper quarter" = "최대화 또는 위쪽 1/4";
-"Maximized window area" = "최대화된 창 영역";
 "Minimize all" = "모두 최소화";
 "Move by word or paragraph" = "단어 또는 단락 단위로 이동";
 "Move copied files" = "복사한 파일 이동";
@@ -227,7 +223,7 @@
 "Shortcut help" = "단축키 도움말";
 "Shortcuts" = "단축키";
 "Special-function key" = "특수 기능 키";
-"Standard function keys, including media rows" = "표준 기능 키(미디어 키 행 포함)";
+"Media keys work normally; hold Fn or change the macOS setting for F1–F12" = "미디어 키는 원래 기능대로 작동합니다. F1–F12는 Fn을 누르거나 macOS 설정을 변경하세요";
 "Start or end of the line" = "줄의 시작 또는 끝";
 "Still need help?" = "아직 도움이 필요하신가요?";
 "Stopped" = "중지됨";
@@ -279,7 +275,6 @@
 "This license does not grant access to Windsify. The attempted seat was released." = "이 라이선스로는 Windsify를 사용할 수 없습니다. 시도한 기기 할당을 해제했습니다.";
 "This license is no longer active in Polar — it may have been removed, refunded, or moved to another Mac. Enter a license key to activate this Mac again, or manage your devices in Polar." = "이 라이선스는 Polar에서 더 이상 활성 상태가 아닙니다. 삭제 또는 환불되었거나 다른 Mac으로 옮겨졌을 수 있습니다. 이 Mac을 다시 활성화하려면 라이선스 키를 입력하거나 Polar에서 기기를 관리하세요.";
 "This license is no longer active." = "이 라이선스는 더 이상 활성 상태가 아닙니다.";
-"This mode applies to all keyboards on this Mac. Ctrl+Space stays available to your chosen app; Win+Space switches the input source. Windsify Mac never records the text you type." = "이 모드는 이 Mac의 모든 키보드에 적용됩니다. Ctrl+Space는 선택한 앱에서 계속 사용할 수 있으며, Win+Space는 입력 소스를 전환합니다. Windsify Mac은 입력한 텍스트를 절대 기록하지 않습니다.";
 "This shortcut has no replacement here" = "이 단축키는 여기에서 대체 동작이 없습니다";
 "To close a window, hold Option (Alt) and press F4. On a MacBook, you may also need to hold Fn (Globe). The report already includes what your Mac received." = "창을 닫으려면 Option(Alt) 키를 누른 채 F4를 누르세요. MacBook에서는 Fn(지구본) 키도 함께 눌러야 할 수 있습니다. 보고서에는 Mac이 수신한 입력이 이미 포함되어 있습니다.";
 "Too many activation attempts. Wait briefly and try again." = "활성화 시도 횟수가 너무 많습니다. 잠시 기다린 후 다시 시도하세요.";
@@ -310,8 +305,6 @@
 "Window screenshot" = "창 스크린샷";
 "Window shortcuts must start on the main thread." = "창 단축키는 메인 스레드에서 시작해야 합니다.";
 "Window snapping, multi-display moves, and Windows window shortcuts are Pro features." = "창 분할, 여러 디스플레이 간 이동, Windows 창 단축키는 Pro 기능입니다.";
-"Windows keyboard essentials" = "Windows 키보드 기본 기능";
-"Windows keyboard shortcuts" = "Windows 키보드 단축키";
 "Windows shortcuts are switched off. Turn them on below to use this shortcut in other apps." = "Windows 단축키가 꺼져 있습니다. 다른 앱에서 이 단축키를 사용하려면 아래에서 켜세요.";
 "Windsify Free is active" = "Windsify Free 사용 중";
 "Windsify Free remains active. Activate a license to restore Pro features." = "Windsify Free가 계속 활성화됩니다. Pro 기능을 다시 사용하려면 라이선스를 활성화하세요.";
@@ -357,13 +350,10 @@
 "Language / 语言" = "Language / 语言";
 
 /* VS Code terminal compatibility */
-"Use native keyboard shortcuts in VS Code" = "VS Code에서 기본 키보드 단축키 사용";
-"Windsify leaves VS Code keyboard shortcuts unchanged." = "Windsify는 VS Code 키보드 단축키를 변경하지 않습니다.";
 "VS Code: Ctrl+C copies in the editor and stays native in the terminal. Use Ctrl+Shift+C/V to copy/paste in the terminal. If focus cannot be identified, Control shortcuts pass through unchanged." = "VS Code: Ctrl+C는 편집기에서는 복사하고 터미널에서는 기본 동작을 유지합니다. 터미널에서 복사/붙여넣기하려면 Ctrl+Shift+C/V를 사용하세요. 포커스를 확인할 수 없으면 Control 단축키가 변경 없이 전달됩니다.";
 "Custom VS Code keybindings can change these actions. Remove any older terminal Cmd+C/V remapping before using automatic handling." = "사용자 지정 VS Code 키 바인딩이 이 동작을 바꿀 수 있습니다. 자동 처리를 사용하기 전에 이전에 설정한 터미널 Cmd+C/V 리매핑을 제거하세요.";
 
 /* VS Code Windows terminal setup */
-"VS Code: Windows shortcuts in the editor; terminal Control keys are handled by VS Code." = "VS Code: 편집기에서는 Windows 단축키를 사용하고, 터미널 Control 키는 VS Code가 처리합니다.";
 "Set up Windows terminal shortcuts: Ctrl+C copies and clears a selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Windows 터미널 단축키 설정: Ctrl+C는 선택 영역이 있으면 복사 후 선택을 해제하고, 선택 영역이 없으면 실행을 중단합니다. Ctrl+V는 붙여넣습니다. Ctrl+Shift+C/V도 작동합니다.";
 "Setup adds a removable block to the default VS Code profile and backs up the original file. It overrides older terminal copy/paste bindings while installed, including Cmd+C/V. These VS Code bindings remain active when Windsify is off." = "설정 시 기본 VS Code 프로필에 제거 가능한 블록을 추가하고 원본 파일을 백업합니다. 설치되어 있는 동안 Cmd+C/V를 포함한 이전 터미널 복사/붙여넣기 바인딩보다 우선 적용됩니다. 이 VS Code 바인딩은 Windsify가 꺼져 있어도 계속 유지됩니다.";
 "Set up VS Code terminal" = "VS Code 터미널 설정";
@@ -412,13 +402,10 @@
 "Live check: your shortcut runs normally. Only one ChatGPT or Claude Ctrl+C or Ctrl+V decision is kept in memory. No text, selection or clipboard content is collected." = "실시간 확인: 단축키는 평소대로 실행됩니다. ChatGPT 또는 Claude의 Ctrl+C 또는 Ctrl+V 판단 하나만 메모리에 보관됩니다. 텍스트, 선택 영역, 클립보드 내용은 수집되지 않습니다.";
 
 // Automatic VS Code integration
-"Automatically configure VS Code terminal" = "VS Code 터미널 자동 구성";
-"Ctrl+C copies and clears a terminal selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Ctrl+C는 터미널 선택 영역이 있으면 복사 후 선택을 해제하고, 선택 영역이 없으면 실행을 중단합니다. Ctrl+V는 붙여넣습니다. Ctrl+Shift+C/V도 작동합니다.";
 "Open VS Code once. Terminal support will be configured automatically." = "VS Code를 한 번 여세요. 터미널 지원이 자동으로 구성됩니다.";
 "VS Code terminal support is configured automatically. No window reload is normally needed." = "VS Code 터미널 지원이 자동으로 구성됩니다. 일반적으로 창을 다시 불러올 필요가 없습니다.";
 "Automatic VS Code terminal support is off. Windsify terminal bindings have been removed." = "자동 VS Code 터미널 지원이 꺼져 있습니다. Windsify 터미널 바인딩을 제거했습니다.";
 
-"Pro automatically configures your local VS Code profiles and backs up existing shortcuts. Turning this off removes Windsify's terminal bindings. Custom user-data directories on the internal disk are also supported. Workspace shortcut overrides may require review." = "Pro는 로컬 VS Code 프로필을 자동으로 구성하고 기존 단축키를 백업합니다. 이 기능을 끄면 Windsify의 터미널 바인딩이 제거됩니다. 내장 디스크에 있는 사용자 지정 user-data 디렉터리도 지원됩니다. 작업 공간 단축키 재정의는 확인이 필요할 수 있습니다.";
 
 "Some VS Code instances could not be configured. Their terminal shortcuts remain native." = "일부 VS Code 인스턴스를 구성할 수 없습니다. 해당 인스턴스의 터미널 단축키는 기본 동작을 유지합니다.";
 
@@ -431,8 +418,6 @@
 "Spotlight could not open" = "Spotlight를 열 수 없음";
 "Windsify cannot open Spotlight because Show Spotlight search is disabled or its shortcut is unavailable. In System Settings > Keyboard > Keyboard Shortcuts > Spotlight, enable Show Spotlight search and choose a shortcut that does not conflict with input-source switching, then try again." = "‘Spotlight 검색 보기’가 꺼져 있거나 해당 단축키를 사용할 수 없어 Windsify가 Spotlight를 열 수 없습니다. 시스템 설정 > 키보드 > 키보드 단축키 > Spotlight에서 ‘Spotlight 검색 보기’를 켜고 입력 소스 전환과 충돌하지 않는 단축키를 선택한 후 다시 시도하세요.";
 "Windsify could not send the configured Spotlight shortcut. Restart Windsify and try again. You can still open Spotlight from the menu bar." = "Windsify가 설정된 Spotlight 단축키를 보낼 수 없습니다. Windsify를 다시 시작한 후 다시 시도하세요. 메뉴 막대에서 Spotlight를 여는 것은 계속 가능합니다.";
-"Windows key search" = "Windows 키 검색";
-"The Windows key opens your selected search app. Pro Win+S uses the same choice. Spotlight is the default. Raycast must be installed. Existing system and Raycast shortcuts stay unchanged." = "Windows 키를 누르면 선택한 검색 앱이 열립니다. Pro의 Win+S도 같은 설정을 사용합니다. 기본값은 Spotlight입니다. Raycast를 사용하려면 설치되어 있어야 합니다. 기존 시스템 및 Raycast 단축키는 변경되지 않습니다.";
 "Raycast could not open" = "Raycast를 열 수 없음";
 "Raycast is not installed or its app identity could not be verified. Install Raycast from raycast.com, or choose Spotlight in Windsify settings, then try again." = "Raycast가 설치되어 있지 않거나 앱 신원을 확인할 수 없습니다. raycast.com에서 Raycast를 설치하거나 Windsify 설정에서 Spotlight를 선택한 후 다시 시도하세요.";
 "Raycast could not be activated. Open Raycast from Applications and try again, or choose Spotlight in Windsify settings." = "Raycast를 활성화할 수 없습니다. 응용 프로그램 폴더에서 Raycast를 연 후 다시 시도하거나 Windsify 설정에서 Spotlight를 선택하세요.";
@@ -495,3 +480,16 @@
 "This mapping is disabled" = "이 매핑은 꺼져 있습니다";
 "Shortcuts \u2192 Advanced Features \u2192 Customize each mapping" = "단축키 → 고급 기능 → 각 매핑 사용자화";
 "Delete" = "삭제";
+
+/* Settings page */
+"Keyboard" = "키보드";
+"VS Code" = "VS Code";
+"Use Windows shortcuts" = "Windows 단축키 사용";
+"Win key alone opens" = "Win 키만 눌러 열기";
+"Windsify never records what you type." = "Windsify는 입력한 텍스트를 기록하지 않습니다.";
+"When a window is maximized" = "창을 최대화할 때";
+"Let VS Code use its own shortcuts" = "VS Code 자체 단축키 사용";
+"Arrange windows with Win+Arrow keys or by dragging to a screen edge" = "Win+화살표 키나 화면 가장자리로 드래그해 창 배치";
+"Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "VS Code 터미널에서 Ctrl+C, Ctrl+V로 복사 및 붙여넣기";
+"Adds shortcut settings to VS Code and removes them when turned off." = "VS Code에 단축키 설정을 추가하고, 끄면 제거합니다.";
+"Turn On" = "켜기";

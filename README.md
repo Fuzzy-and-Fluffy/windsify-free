@@ -23,13 +23,14 @@ Included behavior:
 - Ctrl+Arrow and Ctrl+Delete word navigation and deletion;
 - Alt+Tab, Alt+Shift+Tab, Alt+F4 and Ctrl+F4;
 - Ctrl+Insert and Shift+Insert;
+- Ctrl+H opens History in Safari, Chrome, Edge, Brave, Arc, Firefox and Opera;
 - a bare Windows key opens the selected search app (Spotlight by default, or installed Raycast);
 - Win+Space input-source switching;
 - the Windows Application/Menu key opens the focused contextual menu;
 - native Ctrl+Space, Ctrl+Tab, Shift+Arrow selection, secure input, remote
   desktop input, and Terminal Ctrl sequences including Ctrl+C.
 
-Choose the search app in Settings under **Windows keyboard essentials > Windows key search**. This
+Choose the search app in Settings under **Keyboard > Win key alone opens**. This
 choice preserves existing system and Raycast shortcuts.
 
 Windsify Free does not include Finder automation, screenshot and system
@@ -53,8 +54,12 @@ terminal adapters. Its VS Code setup enables selection-aware Ctrl+C copy/interru
 and Ctrl+V paste; choose Set up VS Code terminal, then Developer: Reload Window.
 Codex and Claude Pro terminals use explicit copy/paste chords and keep Ctrl+C
 interrupt. Codex and Claude Pro use ordinary chat shortcuts when pane focus is
-unknown, so a missed terminal may receive copy instead of interrupt. Other Pro
-editors, including VS Code, keep native input when focus is unknown.
+unknown, so a missed terminal may receive copy instead of interrupt. The VS Code
+family, Cursor, Windsurf and Xcode in Pro also use ordinary shortcuts when it
+is unclear whether the editor or the terminal has focus, except Ctrl+W, Ctrl+Q,
+Ctrl+K and Ctrl+Shift+W, which keep their native behavior. Pro keeps native
+input in Zed and JetBrains IDEs in that case, so Ctrl+C can still interrupt in
+their terminals.
 Pane detection and terminal adapters are private Pro implementation and are not
 included in the public Free source.
 

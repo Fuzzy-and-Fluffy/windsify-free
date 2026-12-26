@@ -359,8 +359,6 @@ enum KeyboardEmergencyRelease {
     }
 }
 
-/// Converts public macOS media-key events emitted by laptop top rows into
-/// ordinary F-key strokes. Unknown consumer keys fail open.
 /// Apple Silicon action keys can arrive as ordinary Quartz key events rather
 /// than NX_SYSDEFINED. Keep that namespace separate from HID usages and NX
 /// auxiliary key types. See docs/function-key-compatibility.md for evidence.
@@ -378,6 +376,9 @@ enum AppleActionKey {
     ]
 }
 
+/// Decodes public macOS media-key events into F-key strokes. The event tap
+/// translates only Alt+F4 and Ctrl+F4 on the media-mode F4 key; every other
+/// media event keeps its native action. Unknown consumer keys fail open.
 enum SystemDefinedKeyDecoder {
     // These two auxiliary-key values are emitted by modern Apple keyboards
     // but are not named in the public SDK header.

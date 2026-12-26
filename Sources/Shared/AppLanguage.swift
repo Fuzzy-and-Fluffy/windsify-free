@@ -90,16 +90,26 @@ final class AppLanguageStore: ObservableObject {
     @Published private(set) var selection: AppLanguage
     @Published private(set) var showsFirstLaunchChoice: Bool
     private let defaults: UserDefaults
+    /// Read on every use so a system language change reaches a running app.
+    private let preferredLanguages: () -> [String]
 
-    init(defaults: UserDefaults = .standard, hasExistingInstallation: Bool = true) {
+    init(
+        defaults: UserDefaults = .standard,
+        hasExistingInstallation: Bool = true,
+        preferredLanguages: @escaping () -> [String] = { Locale.preferredLanguages }
+    ) {
         self.defaults = defaults
+        self.preferredLanguages = preferredLanguages
         let stored = defaults.string(forKey: Self.preferenceKey)
         let initialized = defaults.object(forKey: Self.initializedKey) != nil
-        showsFirstLaunchChoice = stored == nil && !initialized && !hasExistingInstallation
-        // Unknown future values are preserved on disk and never restart onboarding.
-        selection = stored.flatMap(AppLanguage.init(rawValue:)) ?? .english
+        let isFreshInstall = stored == nil && !initialized && !hasExistingInstallation
+        showsFirstLaunchChoice = isFreshInstall
+        // Only a fresh install follows the system. Existing installations without a
+        // stored choice keep English, and unknown future values are preserved on
+        // disk and never restart onboarding.
+        selection = stored.flatMap(AppLanguage.init(rawValue:)) ?? (isFreshInstall ? .system : .english)
         if stored == nil {
-            defaults.set(AppLanguage.english.rawValue, forKey: Self.preferenceKey)
+            defaults.set(selection.rawValue, forKey: Self.preferenceKey)
         }
         // Even quitting without making a choice must not repeat the welcome next launch.
         defaults.set(true, forKey: Self.initializedKey)
@@ -148,7 +158,7 @@ final class AppLanguageStore: ObservableObject {
         return false
     }
 
-    var locale: Locale { Locale(identifier: selection.resolvedIdentifier()) }
+    var locale: Locale { Locale(identifier: selection.resolvedIdentifier(preferredLanguages: preferredLanguages())) }
 
     func select(_ language: AppLanguage) {
         selection = language

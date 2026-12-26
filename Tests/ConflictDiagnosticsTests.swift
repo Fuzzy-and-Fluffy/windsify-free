@@ -307,16 +307,125 @@ final class ConflictDiagnosticsTests: XCTestCase {
         )
     }
 
+    func testHIDUtilOutputWithoutAMappingCountsNothing() {
+        let header = "RegistryID  Key                   Value\n"
+        let row = "100000858   UserKeyMapping   (null)\n"
+        let outputs = [
+            "(null)\n",
+            "",
+            " \n",
+            header + row + row,
+            "hidutil: unexpected output",
+        ]
+        for output in outputs {
+            XCTAssertEqual(hidutilCount(output), 0, output)
+        }
+    }
+
+    func testHIDUtilMappingIsCountedAmongNullRows() {
+        let header = "RegistryID  Key                   Value\n"
+        let nullRow = "100000858   UserKeyMapping   (null)\n"
+        func entry(_ source: Int) -> String {
+            "        {\n        HIDKeyboardModifierMappingDst = 30064771113;\n"
+                + "        HIDKeyboardModifierMappingSrc = \(source);\n    }"
+        }
+        let one = "(\n" + entry(30064771129) + "\n)\n"
+        let two = "(\n" + entry(30064771129) + ",\n" + entry(30064771296) + "\n)\n"
+        let mappedRow = "10000082d   UserKeyMapping   " + one
+
+        XCTAssertEqual(hidutilCount(one), 1)
+        XCTAssertEqual(hidutilCount(two), 2)
+        XCTAssertEqual(hidutilCount(header + nullRow + mappedRow + nullRow), 1)
+        XCTAssertEqual(hidutilCount(header + mappedRow + mappedRow), 1)
+        XCTAssertEqual(
+            hidutilCount(header + nullRow + "10000082d   UserKeyMapping   " + two),
+            2
+        )
+        XCTAssertEqual(hidutilCount("HIDKeyboardModifierMappingSrc"), 1)
+        XCTAssertEqual(hidutilCount("{ unrecognised }"), 1)
+    }
+
+    func testAMappingAmongNullRowsWarnsWithoutPausing() {
+        let row = tableRow(hidutilList(source: 30064771129, destination: 30064771296))
+        for output in [nullTable(row), nullTable(row + row + row)] {
+            let finding = hidutilFinding(output)
+
+            XCTAssertEqual(finding?.severity, .warning, output)
+            XCTAssertEqual(finding?.blocksKeyboardTranslation, false, output)
+            XCTAssertEqual(finding?.messageArguments, ["1"], output)
+        }
+    }
+
+    func testAMappingThatRelease1428CountedStillPauses() {
+        let changed = hidutilList(source: 30064771129, destination: 30064771296)
+        let identity = hidutilList(source: 30064771129, destination: 30064771129)
+        for output in [changed, identity, tableRow(changed) + tableRow(changed)] {
+            XCTAssertEqual(
+                hidutilFinding(output)?.blocksKeyboardTranslation, true, output
+            )
+        }
+    }
+
+    func testAnIdentityMappingAmongNullRowsReportsNothing() {
+        let identity = hidutilList(source: 30064771129, destination: 30064771129)
+
+        XCTAssertNil(hidutilFinding(nullTable(tableRow(identity))))
+    }
+
+    private func hidutilList(source: Int, destination: Int) -> String {
+        "(\n        {\n        HIDKeyboardModifierMappingDst = \(destination);\n"
+            + "        HIDKeyboardModifierMappingSrc = \(source);\n    }\n)\n"
+    }
+
+    private func tableRow(_ value: String) -> String {
+        "10000082d   UserKeyMapping   " + value
+    }
+
+    private func nullTable(_ rows: String) -> String {
+        let nullRow = "100000858   UserKeyMapping   (null)\n"
+        return "RegistryID  Key                   Value\n" + nullRow + rows + nullRow
+    }
+
+    private func hidutilFinding(_ output: String) -> ConflictFinding? {
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+        let snapshot = SystemConflictSnapshotProvider(
+            homeDirectory: missing,
+            hostIdentifierOverride: "test-host",
+            connectedKeyboardsOverride: [],
+            globalDomainOverride: [:],
+            commandRunner: { _, _ in output },
+            processNamesOverride: [],
+            karabiner: KarabinerRemapMonitor(
+                homeDirectory: missing, systemDirectory: missing,
+                userProcessNames: { [] }
+            )
+        ).snapshot()
+        return HIDUtilConflictRule().findings(in: snapshot).first
+    }
+
+    private func hidutilCount(_ output: String) -> Int {
+        SystemConflictSnapshotProvider.userKeyMappingCount(inHIDUtilOutput: output)
+    }
+
     func testScanListsProcessesWithoutSpawningPs() {
         var executables: [String] = []
+        let missing = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
         let snapshot = SystemConflictSnapshotProvider(
+            // Never read the machine's own configuration files from a test.
+            homeDirectory: missing,
             hostIdentifierOverride: "test-host",
             connectedKeyboardsOverride: [],
             globalDomainOverride: [:],
             commandRunner: { executable, _ in
                 executables.append(executable)
                 return nil
-            }
+            },
+            karabiner: KarabinerRemapMonitor(
+                homeDirectory: missing, systemDirectory: missing,
+                userProcessNames: { [] }
+            )
         ).snapshot()
 
         XCTAssertEqual(executables, ["/usr/bin/hidutil"])

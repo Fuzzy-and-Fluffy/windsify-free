@@ -18,7 +18,9 @@ Taiwan and Hong Kong choices persist as `zh-Hant-TW` and `zh-Hant-HK`.
 
 The existing `interfaceLanguage` and `interfaceLanguageInitialized` migration
 is unchanged. Unknown stored values remain on disk and render English. Existing
-installations keep English unless already choosing another language. The first
+installations keep English unless already choosing another language. A fresh
+install preselects Follow System, so the first-launch page appears in the
+resolved language (English when the system language is unsupported). The first
 welcome includes both Chinese scripts but does not repeat after an upgrade.
 Keyboard, window, trial, and license preferences remain independent.
 
