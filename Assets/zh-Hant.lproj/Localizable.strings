@@ -27,6 +27,9 @@
 "Bottom-left quarter" = "左下四分之一屏";
 "Bottom-right quarter" = "右下四分之一屏";
 "Browser F5 / Shift+F5" = "瀏覽器 F5 / Shift+F5";
+"Browser Ctrl+H" = "瀏覽器 Ctrl+H";
+"History" = "歷史記錄";
+"History in browsers; ⌘H elsewhere" = "瀏覽器中為歷史記錄，其他 App 為 ⌘H";
 "Buy Windsify Pro" = "購買 Windsify Pro";
 "Buy Windsify Pro…" = "購買 Windsify Pro…";
 "Cancel" = "取消";
@@ -40,7 +43,7 @@
 "Close the active window" = "關閉目前視窗";
 "Compatibility" = "相容性";
 "Conflict Diagnostics" = "相容性檢查";
-"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify pauses keyboard translation instead of changing it." = "相容性檢查不會更改任何設定。如果與 Karabiner、hidutil 或 macOS 修飾鍵映射發生衝突，Windsify 會暫停快捷鍵轉換，不會修改這些工具或映射。";
+"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify warns or pauses keyboard translation instead of changing it." = "相容性檢查不會更改任何設定。如果與 Karabiner、hidutil 或 macOS 修飾鍵映射發生衝突，Windsify 會提醒或暫停快捷鍵轉換，不會修改這些工具或映射。";
 "Conflicts" = "相容性";
 "Consume event" = "攔截按鍵事件";
 "Copy / Cut / Paste" = "複製 / 剪下 / 貼上";
@@ -65,17 +68,12 @@
 "Drag title bar to top" = "將標題欄拖至螢幕頂部";
 "Edition" = "版本類型";
 "Email feedback stays private unless you give us permission to publish it." = "郵件意見回饋會保持私密，只有獲得你的許可後才會公開。";
-"Enable Keyboard" = "啟用鍵盤功能";
 "Enable Window Management" = "啟用視窗管理";
-"Enable Windows keyboard shortcuts" = "啟用 Windows 鍵盤快捷鍵";
-"Enable shortcuts and drag-to-edge snapping" = "啟用視窗快捷鍵和拖至邊緣吸附";
 "Engine Error" = "引擎錯誤";
 "Enter a license key before activating." = "請先輸入授權金鑰，再啟用。";
 "Enter the license key from Polar to activate Pro on this Mac." = "輸入 Polar 提供的授權金鑰，即可在這台 Mac 上啟用 Pro。";
 "Feedback & Public Reviews" = "意見回饋與公開評價";
 "Fill" = "填滿可用區域";
-"Fill stops at the Dock and keeps it unobstructed." = "填充至Dock邊緣，不遮擋Dock。";
-"Fill uses the space behind the Dock while keeping the menu bar available." = "填充時使用Dock後方的空間，同時保留選單欄。";
 "Finder / Lock Mac" = "開啟 Finder / 鎖定 Mac";
 "Finder clipboard action" = "Finder 剪貼板操作";
 "Finish Accessibility Setup…" = "完成輔助使用設定…";
@@ -92,7 +90,6 @@
 "Karabiner compatibility mode is active. Windsify has released overlapping Command-based window shortcuts so Home and End remain text navigation keys." = "Karabiner 相容模式已啟用。Windsify 已停用有衝突的 Command 組合視窗快捷鍵，讓 Home 和 End 繼續用於文字導航。";
 "Keep Dock visible" = "保持Dock可見";
 "Keep this window active. The test stops after one shortcut or 10 seconds." = "請保持此視窗在前景。收到一次快捷鍵後，或 10 秒後，測試會自動結束。";
-"Keyboard (advanced)" = "鍵盤（進階）";
 "Keyboard engine" = "鍵盤引擎";
 "Keyboard engine: %@" = "鍵盤引擎：%@";
 "Keyboard shortcuts paused by a conflict" = "鍵盤快捷鍵因衝突而暫停";
@@ -118,7 +115,6 @@
 "Matching Command shortcut" = "對應的 Command 快捷鍵";
 "Maximize height" = "垂直放到最大";
 "Maximize or upper quarter" = "放到最大或上方四分之一屏";
-"Maximized window area" = "視窗放到最大範圍";
 "Minimize all" = "全部縮到最小";
 "Move by word or paragraph" = "按詞或段落移動";
 "Move copied files" = "移動已複製的檔案";
@@ -227,7 +223,7 @@
 "Shortcut help" = "快捷鍵說明";
 "Shortcuts" = "快捷鍵";
 "Special-function key" = "特殊功能鍵";
-"Standard function keys, including media rows" = "標準功能鍵，也支援帶媒體功能的按鍵行";
+"Media keys work normally; hold Fn or change the macOS setting for F1–F12" = "媒體鍵保持原有功能；按住 Fn 或更改 macOS 設定可使用 F1–F12";
 "Start or end of the line" = "行首或行尾";
 "Still need help?" = "還需要幫助？";
 "Stopped" = "已停止";
@@ -279,7 +275,6 @@
 "This license does not grant access to Windsify. The attempted seat was released." = "此授權不包含 Windsify 使用權限。本次嘗試佔用的名額已釋放。";
 "This license is no longer active in Polar — it may have been removed, refunded, or moved to another Mac. Enter a license key to activate this Mac again, or manage your devices in Polar." = "此授權在 Polar 中已失效，可能已被移除、退款或轉移到另一台 Mac。請輸入授權金鑰以重新啟用，或前往 Polar 管理裝置。";
 "This license is no longer active." = "此授權已失效。";
-"This mode applies to all keyboards on this Mac. Ctrl+Space stays available to your chosen app; Win+Space switches the input source. Windsify Mac never records the text you type." = "此模式適用於這台 Mac 上的所有鍵盤。Ctrl+Space 保留給目前 App，Win+Space 用於切換輸入法。Windsify Mac 從不記錄你輸入的文字。";
 "This shortcut has no replacement here" = "此快捷鍵在目前預覽中沒有對應轉換";
 "To close a window, hold Option (Alt) and press F4. On a MacBook, you may also need to hold Fn (Globe). The report already includes what your Mac received." = "要關閉視窗，請按住 Option（Alt）並按 F4。在 MacBook 上，可能還需要同時按住 Fn（地球鍵）。報告已包含 Mac 實際收到的按鍵資訊。";
 "Too many activation attempts. Wait briefly and try again." = "啟用嘗試過於頻繁，請稍後重試。";
@@ -310,8 +305,6 @@
 "Window screenshot" = "視窗截圖";
 "Window shortcuts must start on the main thread." = "視窗快捷鍵必須在主執行緒啟動。";
 "Window snapping, multi-display moves, and Windows window shortcuts are Pro features." = "視窗吸附、跨顯示器移動和 Windows 風格視窗快捷鍵屬於 Pro 功能。";
-"Windows keyboard essentials" = "Windows 基礎鍵盤功能";
-"Windows keyboard shortcuts" = "Windows 鍵盤快捷鍵";
 "Windows shortcuts are switched off. Turn them on below to use this shortcut in other apps." = "Windows 快捷鍵已關閉。請在下方啟用，才能在其他 App 中使用此快捷鍵。";
 "Windsify Free is active" = "Windsify Free 已啟用";
 "Windsify Free remains active. Activate a license to restore Pro features." = "Windsify Free 仍可使用。啟用授權即可恢復 Pro 功能。";
@@ -357,13 +350,10 @@
 "Language / 语言" = "Language / 语言 / 語言";
 
 /* VS Code terminal compatibility */
-"Use native keyboard shortcuts in VS Code" = "在 VS Code 中使用原生快捷鍵";
-"Windsify leaves VS Code keyboard shortcuts unchanged." = "Windsify 不修改 VS Code 的鍵盤快捷鍵。";
 "VS Code: Ctrl+C copies in the editor and stays native in the terminal. Use Ctrl+Shift+C/V to copy/paste in the terminal. If focus cannot be identified, Control shortcuts pass through unchanged." = "VS Code：Ctrl+C 在編輯器中複製，在終端機中保留原生行為。終端機複製和貼上使用 Ctrl+Shift+C/V。無法辨識輸入焦點時，Control 快捷鍵將原樣傳遞。";
 "Custom VS Code keybindings can change these actions. Remove any older terminal Cmd+C/V remapping before using automatic handling." = "自訂 VS Code 鍵位可能改變這些操作。使用自動辨識前，請移除舊的終端機 Cmd+C/V 重映射設定。";
 
 /* VS Code Windows terminal setup */
-"VS Code: Windows shortcuts in the editor; terminal Control keys are handled by VS Code." = "VS Code：編輯器使用 Windows 快捷鍵，終端機的 Control 按鍵由 VS Code 處理。";
 "Set up Windows terminal shortcuts: Ctrl+C copies and clears a selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "設定 Windows 終端機快捷鍵：Ctrl+C 在有選取範圍時複製並清除選取範圍，沒有選取範圍時中斷。Ctrl+V 貼上，也支援 Ctrl+Shift+C/V。";
 "Setup adds a removable block to the default VS Code profile and backs up the original file. It overrides older terminal copy/paste bindings while installed, including Cmd+C/V. These VS Code bindings remain active when Windsify is off." = "設定會備份原檔案，並向預設 VS Code 設定加入可移除的規則區塊。它會優先於舊的終端機複製貼上綁定（包括 Cmd+C/V）生效。關閉 Windsify 後，這些 VS Code 規則仍然有效。";
 "Set up VS Code terminal" = "設定 VS Code 終端機";
@@ -412,13 +402,10 @@
 "Live check: your shortcut runs normally. Only one ChatGPT or Claude Ctrl+C or Ctrl+V decision is kept in memory. No text, selection or clipboard content is collected." = "實際按鍵檢查：快捷鍵照常執行。記憶體中只保留一次 ChatGPT 或 Claude Ctrl+C 或 Ctrl+V 的處理結果，不收集正文、選取範圍或剪貼板內容。";
 
 // Automatic VS Code integration
-"Automatically configure VS Code terminal" = "自動設定 VS Code 終端機";
-"Ctrl+C copies and clears a terminal selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Ctrl+C 複製並清除終端機選取範圍；沒有選取範圍時中斷命令。Ctrl+V 貼上，也支援 Ctrl+Shift+C/V。";
 "Open VS Code once. Terminal support will be configured automatically." = "開啟一次 VS Code，終端機支援將自動設定。";
 "VS Code terminal support is configured automatically. No window reload is normally needed." = "VS Code 終端機支援已自動設定，通常無需重新載入視窗。";
 "Automatic VS Code terminal support is off. Windsify terminal bindings have been removed." = "VS Code 自動終端機支援已關閉，Windsify 的終端機規則已移除。";
 
-"Pro automatically configures your local VS Code profiles and backs up existing shortcuts. Turning this off removes Windsify's terminal bindings. Custom user-data directories on the internal disk are also supported. Workspace shortcut overrides may require review." = "Pro 自動設定本機的 VS Code 設定檔，並備份原有快捷鍵。關閉後會移除 Windsify 的終端機規則。也支援正在執行的 VS Code 在內建磁碟上的自訂資料目錄。工作區的快捷鍵覆蓋設定可能需要檢查。";
 
 "Some VS Code instances could not be configured. Their terminal shortcuts remain native." = "部分 VS Code 實例無法自動設定，其終端機快捷鍵保持原生行為。";
 
@@ -431,8 +418,6 @@
 "Spotlight could not open" = "無法開啟 Spotlight 搜尋";
 "Windsify cannot open Spotlight because Show Spotlight search is disabled or its shortcut is unavailable. In System Settings > Keyboard > Keyboard Shortcuts > Spotlight, enable Show Spotlight search and choose a shortcut that does not conflict with input-source switching, then try again." = "“顯示 Spotlight 搜尋”未啟用或其快捷鍵不可用，Windsify 無法開啟 Spotlight 搜尋。請前往系統設定 > 鍵盤 > 鍵盤快捷鍵 > Spotlight，啟用“顯示 Spotlight 搜尋”，並設定一個不與輸入法切換衝突的快捷鍵，然後重試。";
 "Windsify could not send the configured Spotlight shortcut. Restart Windsify and try again. You can still open Spotlight from the menu bar." = "Windsify 無法傳送已設定的 Spotlight 搜尋快捷鍵。請重新啟動 Windsify 後重試。你仍可從選單欄開啟 Spotlight 搜尋。";
-"Windows key search" = "Windows 鍵搜尋";
-"The Windows key opens your selected search app. Pro Win+S uses the same choice. Spotlight is the default. Raycast must be installed. Existing system and Raycast shortcuts stay unchanged." = "單按 Windows 鍵開啟所選搜尋 App，Pro 的 Win+S 使用同一選擇。預設使用 Spotlight；使用 Raycast 前請先安裝。系統和 Raycast 原有快捷鍵保持不變。";
 "Raycast could not open" = "無法開啟 Raycast";
 "Raycast is not installed or its app identity could not be verified. Install Raycast from raycast.com, or choose Spotlight in Windsify settings, then try again." = "未安裝 Raycast，或無法確認 App 身份。請從 raycast.com 安裝 Raycast，或在 Windsify 設定中選擇 Spotlight，然後重試。";
 "Raycast could not be activated. Open Raycast from Applications and try again, or choose Spotlight in Windsify settings." = "無法啟用 Raycast。請從“應用程式”開啟 Raycast 後重試，或在 Windsify 設定中選擇 Spotlight。";
@@ -495,3 +480,16 @@
 "This mapping is disabled" = "此對應已關閉";
 "Shortcuts \u2192 Advanced Features \u2192 Customize each mapping" = "快速鍵 → 進階功能 → 自訂每個對應";
 "Delete" = "刪除";
+
+/* Settings page */
+"Keyboard" = "鍵盤";
+"VS Code" = "VS Code";
+"Use Windows shortcuts" = "使用 Windows 快捷鍵";
+"Win key alone opens" = "單按 Win 鍵開啟";
+"Windsify never records what you type." = "Windsify 不會記錄你輸入的文字。";
+"When a window is maximized" = "視窗放到最大時";
+"Let VS Code use its own shortcuts" = "讓 VS Code 使用自己的快捷鍵";
+"Arrange windows with Win+Arrow keys or by dragging to a screen edge" = "用 Win+方向鍵或拖到螢幕邊緣排列視窗";
+"Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "在 VS Code 終端機裡用 Ctrl+C、Ctrl+V 複製貼上";
+"Adds shortcut settings to VS Code and removes them when turned off." = "會在 VS Code 裡加入快捷鍵設定，關閉後移除。";
+"Turn On" = "開啟";

@@ -117,8 +117,14 @@ final class ShortcutSupportModel: ObservableObject {
                 modifiers: CGEventTapController.keyModifiers(from: event.flags).map(\.rawValue).sorted(),
                 keyboardType: keyCode == nil ? nil : event.getIntegerValueField(.keyboardEventKeyboardType),
                 auxiliaryKeyType: auxiliaryKey, auxiliaryState: auxiliaryState, source: source)
+            // Same rule as the event tap: media keys stay native except the F4 close chords.
+            let decision = stroke.map { stroke in
+                type.rawValue == 14 && !CGEventTapController.isMediaRowCloseChord(stroke)
+                    ? RuleDecision(ruleID: "native.media-key", action: .passThrough)
+                    : evaluate(stroke)
+            }
             let diagnostic = ShortcutSupportResult.evaluate(kind: kind, sample: sample, stroke: stroke,
-                                                          decision: stroke.map(evaluate), status: status)
+                                                          decision: decision, status: status)
             complete(diagnostic)
         }
         return true

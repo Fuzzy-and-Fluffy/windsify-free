@@ -27,6 +27,9 @@
 "Bottom-left quarter" = "Cuarto inferior izquierdo";
 "Bottom-right quarter" = "Cuarto inferior derecho";
 "Browser F5 / Shift+F5" = "Navegador F5 / Shift+F5";
+"Browser Ctrl+H" = "Navegador Ctrl+H";
+"History" = "Historial";
+"History in browsers; ⌘H elsewhere" = "Historial en navegadores; ⌘H en otras apps";
 "Buy Windsify Pro" = "Comprar Windsify Pro";
 "Buy Windsify Pro…" = "Comprar Windsify Pro…";
 "Cancel" = "Cancelar";
@@ -40,7 +43,7 @@
 "Close the active window" = "Cerrar la ventana activa";
 "Compatibility" = "Compatibilidad";
 "Conflict Diagnostics" = "Diagnóstico de conflictos";
-"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify pauses keyboard translation instead of changing it." = "La comprobación de conflictos solo lee. Si Karabiner, hidutil o una asignación de “Teclas de modificación” de macOS coincide con Windsify, Windsify pausa la traducción de atajos en lugar de cambiar nada.";
+"Conflict checks are read-only. If Karabiner, hidutil, or a macOS Modifier Keys mapping overlaps, Windsify warns or pauses keyboard translation instead of changing it." = "La comprobación de conflictos solo lee. Si Karabiner, hidutil o una asignación de “Teclas de modificación” de macOS coincide con Windsify, Windsify avisa o pausa la traducción de atajos en lugar de cambiar nada.";
 "Conflicts" = "Conflictos";
 "Consume event" = "Interceptar el evento";
 "Copy / Cut / Paste" = "Copiar / Cortar / Pegar";
@@ -65,17 +68,12 @@
 "Drag title bar to top" = "Arrastrar la barra de título arriba";
 "Edition" = "Edición";
 "Email feedback stays private unless you give us permission to publish it." = "Los comentarios por correo son privados, salvo que nos des permiso para publicarlos.";
-"Enable Keyboard" = "Activar teclado";
 "Enable Window Management" = "Activar gestión de ventanas";
-"Enable Windows keyboard shortcuts" = "Activar atajos de teclado de Windows";
-"Enable shortcuts and drag-to-edge snapping" = "Activar atajos y acoplar al arrastrar al borde";
 "Engine Error" = "Error del motor";
 "Enter a license key before activating." = "Introduce una clave de licencia antes de activar.";
 "Enter the license key from Polar to activate Pro on this Mac." = "Introduce la clave de licencia de Polar para activar Pro en tu Mac.";
 "Feedback & Public Reviews" = "Comentarios y reseñas públicas";
 "Fill" = "Rellenar";
-"Fill stops at the Dock and keeps it unobstructed." = "“Rellenar” se detiene en el Dock y lo deja libre.";
-"Fill uses the space behind the Dock while keeping the menu bar available." = "“Rellenar” usa también el espacio detrás del Dock y deja libre la barra de menús.";
 "Finder / Lock Mac" = "Finder / Bloquear pantalla";
 "Finder clipboard action" = "Acción del portapapeles en el Finder";
 "Finish Accessibility Setup…" = "Terminar de configurar Accesibilidad…";
@@ -92,7 +90,6 @@
 "Karabiner compatibility mode is active. Windsify has released overlapping Command-based window shortcuts so Home and End remain text navigation keys." = "El modo de compatibilidad con Karabiner está activo. Windsify ha liberado los atajos de ventana con Comando que coincidían, para que Inicio y Fin sigan moviéndose por el texto.";
 "Keep Dock visible" = "Mantener el Dock visible";
 "Keep this window active. The test stops after one shortcut or 10 seconds." = "Mantén esta ventana activa. La prueba termina tras un atajo o 10 segundos.";
-"Keyboard (advanced)" = "Teclado (avanzado)";
 "Keyboard engine" = "Motor de teclado";
 "Keyboard engine: %@" = "Motor de teclado: %@";
 "Keyboard shortcuts paused by a conflict" = "Atajos de teclado en pausa por un conflicto";
@@ -118,7 +115,6 @@
 "Matching Command shortcut" = "Atajo equivalente con Comando (⌘)";
 "Maximize height" = "Maximizar altura";
 "Maximize or upper quarter" = "Maximizar o cuarto superior";
-"Maximized window area" = "Área de ventana maximizada";
 "Minimize all" = "Minimizar todo";
 "Move by word or paragraph" = "Moverse por palabras o párrafos";
 "Move copied files" = "Mover archivos copiados";
@@ -227,7 +223,7 @@
 "Shortcut help" = "Ayuda de atajos";
 "Shortcuts" = "Atajos";
 "Special-function key" = "Tecla de función especial";
-"Standard function keys, including media rows" = "Teclas de función estándar, incluida la fila multimedia";
+"Media keys work normally; hold Fn or change the macOS setting for F1–F12" = "Las teclas multimedia funcionan con normalidad; para F1–F12, mantén Fn o cambia el ajuste de macOS";
 "Start or end of the line" = "Principio o final de la línea";
 "Still need help?" = "¿Sigues necesitando ayuda?";
 "Stopped" = "Detenido";
@@ -279,7 +275,6 @@
 "This license does not grant access to Windsify. The attempted seat was released." = "Esta licencia no da acceso a Windsify. Se ha liberado la activación.";
 "This license is no longer active in Polar — it may have been removed, refunded, or moved to another Mac. Enter a license key to activate this Mac again, or manage your devices in Polar." = "Esta licencia ya no está activa en Polar: puede que se haya eliminado, reembolsado o pasado a otro equipo. Introduce una clave de licencia para volver a activar tu Mac o gestiona tus equipos en Polar.";
 "This license is no longer active." = "Esta licencia ya no está activa.";
-"This mode applies to all keyboards on this Mac. Ctrl+Space stays available to your chosen app; Win+Space switches the input source. Windsify Mac never records the text you type." = "Este modo se aplica a todos los teclados de tu Mac. Ctrl+Space sigue disponible para la app que elijas; Win+Space cambia la fuente de entrada. Windsify Mac nunca registra lo que escribes.";
 "This shortcut has no replacement here" = "Este atajo no tiene sustituto aquí";
 "To close a window, hold Option (Alt) and press F4. On a MacBook, you may also need to hold Fn (Globe). The report already includes what your Mac received." = "Para cerrar una ventana, mantén presionada Opción (Alt) y presiona F4. Si usas MacBook, puede que también tengas que mantener presionada Fn (globo). El informe ya incluye lo que recibió tu Mac.";
 "Too many activation attempts. Wait briefly and try again." = "Demasiados intentos de activación. Espera un poco y vuelve a intentarlo.";
@@ -310,8 +305,6 @@
 "Window screenshot" = "Captura de una ventana";
 "Window shortcuts must start on the main thread." = "Los atajos de ventana deben iniciarse en el hilo principal.";
 "Window snapping, multi-display moves, and Windows window shortcuts are Pro features." = "Acoplar ventanas, moverlas entre pantallas y los atajos de ventana de Windows son funciones Pro.";
-"Windows keyboard essentials" = "Atajos esenciales de Windows";
-"Windows keyboard shortcuts" = "Atajos de teclado de Windows";
 "Windows shortcuts are switched off. Turn them on below to use this shortcut in other apps." = "Los atajos de Windows están desactivados. Actívalos abajo para usar este atajo en otras apps.";
 "Windsify Free is active" = "Windsify Free está activo";
 "Windsify Free remains active. Activate a license to restore Pro features." = "Windsify Free sigue activo. Activa una licencia para recuperar las funciones Pro.";
@@ -357,13 +350,10 @@
 "Language / 语言" = "Language / 语言";
 
 /* VS Code terminal compatibility */
-"Use native keyboard shortcuts in VS Code" = "Usar los atajos nativos en VS Code";
-"Windsify leaves VS Code keyboard shortcuts unchanged." = "Windsify no cambia los atajos de teclado de VS Code.";
 "VS Code: Ctrl+C copies in the editor and stays native in the terminal. Use Ctrl+Shift+C/V to copy/paste in the terminal. If focus cannot be identified, Control shortcuts pass through unchanged." = "VS Code: Ctrl+C copia en el editor y en el terminal mantiene su función nativa. Usa Ctrl+Shift+C/V para copiar y pegar en el terminal. Si no se puede saber dónde está el foco, los atajos con Control pasan sin cambios.";
 "Custom VS Code keybindings can change these actions. Remove any older terminal Cmd+C/V remapping before using automatic handling." = "Los atajos personalizados de VS Code pueden cambiar estas acciones. Quita cualquier reasignación antigua de Cmd+C/V en el terminal antes de usar la configuración automática.";
 
 /* VS Code Windows terminal setup */
-"VS Code: Windows shortcuts in the editor; terminal Control keys are handled by VS Code." = "VS Code: atajos de Windows en el editor; VS Code gestiona las teclas Control en el terminal.";
 "Set up Windows terminal shortcuts: Ctrl+C copies and clears a selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Configura los atajos de terminal de Windows: Ctrl+C copia y quita la selección, o interrumpe si no hay nada seleccionado. Ctrl+V pega. Ctrl+Shift+C/V también funcionan.";
 "Setup adds a removable block to the default VS Code profile and backs up the original file. It overrides older terminal copy/paste bindings while installed, including Cmd+C/V. These VS Code bindings remain active when Windsify is off." = "La configuración añade un bloque que se puede quitar al perfil predeterminado de VS Code y guarda una copia del archivo original. Mientras está instalado, sustituye los atajos antiguos de copiar y pegar del terminal, incluido Cmd+C/V. Estos atajos de VS Code siguen activos aunque Windsify esté desactivado.";
 "Set up VS Code terminal" = "Configurar terminal de VS Code";
@@ -412,13 +402,10 @@
 "Live check: your shortcut runs normally. Only one ChatGPT or Claude Ctrl+C or Ctrl+V decision is kept in memory. No text, selection or clipboard content is collected." = "Comprobación en vivo: el atajo funciona con normalidad. Solo se guarda en memoria una decisión de Ctrl+C o Ctrl+V en ChatGPT o Claude. No se recoge texto, selección ni contenido del portapapeles.";
 
 // Automatic VS Code integration
-"Automatically configure VS Code terminal" = "Configurar automáticamente el terminal de VS Code";
-"Ctrl+C copies and clears a terminal selection, or interrupts when nothing is selected. Ctrl+V pastes. Ctrl+Shift+C/V also work." = "Ctrl+C copia y quita la selección del terminal, o interrumpe si no hay nada seleccionado. Ctrl+V pega. Ctrl+Shift+C/V también funcionan.";
 "Open VS Code once. Terminal support will be configured automatically." = "Abre VS Code una vez. La compatibilidad con el terminal se configurará automáticamente.";
 "VS Code terminal support is configured automatically. No window reload is normally needed." = "La compatibilidad con el terminal de VS Code se configura automáticamente. Normalmente no hace falta volver a cargar la ventana.";
 "Automatic VS Code terminal support is off. Windsify terminal bindings have been removed." = "La compatibilidad automática con el terminal de VS Code está desactivada. Se han quitado los atajos de terminal de Windsify.";
 
-"Pro automatically configures your local VS Code profiles and backs up existing shortcuts. Turning this off removes Windsify's terminal bindings. Custom user-data directories on the internal disk are also supported. Workspace shortcut overrides may require review." = "Pro configura automáticamente tus perfiles locales de VS Code y guarda una copia de los atajos existentes. Al desactivarlo se quitan los atajos de terminal de Windsify. También funciona con carpetas de datos de usuario personalizadas en el disco interno. Puede que tengas que revisar los atajos propios de cada espacio de trabajo.";
 
 "Some VS Code instances could not be configured. Their terminal shortcuts remain native." = "No se han podido configurar algunas instancias de VS Code. Sus atajos de terminal siguen siendo los nativos.";
 
@@ -431,8 +418,6 @@
 "Spotlight could not open" = "No se ha podido abrir Spotlight";
 "Windsify cannot open Spotlight because Show Spotlight search is disabled or its shortcut is unavailable. In System Settings > Keyboard > Keyboard Shortcuts > Spotlight, enable Show Spotlight search and choose a shortcut that does not conflict with input-source switching, then try again." = "Windsify no puede abrir Spotlight porque “Mostrar búsqueda de Spotlight” está desactivado o su atajo no está disponible. En Ajustes del Sistema → Teclado → Funciones rápidas de teclado → Spotlight, activa “Mostrar búsqueda de Spotlight”, elige un atajo que no choque con el cambio de fuente de entrada y vuelve a intentarlo.";
 "Windsify could not send the configured Spotlight shortcut. Restart Windsify and try again. You can still open Spotlight from the menu bar." = "Windsify no ha podido enviar el atajo de Spotlight configurado. Reinicia Windsify y vuelve a intentarlo. También puedes abrir Spotlight desde la barra de menús.";
-"Windows key search" = "Buscar con la tecla Windows";
-"The Windows key opens your selected search app. Pro Win+S uses the same choice. Spotlight is the default. Raycast must be installed. Existing system and Raycast shortcuts stay unchanged." = "La tecla Windows abre la app de búsqueda que elijas. En Pro, Win+S usa la misma. Spotlight es la opción predeterminada; Raycast tiene que estar instalado. Los atajos del sistema y de Raycast no cambian.";
 "Raycast could not open" = "No se ha podido abrir Raycast";
 "Raycast is not installed or its app identity could not be verified. Install Raycast from raycast.com, or choose Spotlight in Windsify settings, then try again." = "Raycast no está instalado o no se ha podido verificar la identidad de la app. Instala Raycast desde raycast.com o elige Spotlight en los ajustes de Windsify y vuelve a intentarlo.";
 "Raycast could not be activated. Open Raycast from Applications and try again, or choose Spotlight in Windsify settings." = "No se ha podido activar Raycast. Abre Raycast desde Aplicaciones y vuelve a intentarlo, o elige Spotlight en los ajustes de Windsify.";
@@ -495,3 +480,16 @@
 "This mapping is disabled" = "Esta asignación está desactivada";
 "Shortcuts \u2192 Advanced Features \u2192 Customize each mapping" = "Atajos → Funciones avanzadas → Personalizar cada asignación";
 "Delete" = "Eliminar";
+
+/* Settings page */
+"Keyboard" = "Teclado";
+"VS Code" = "VS Code";
+"Use Windows shortcuts" = "Usar atajos de Windows";
+"Win key alone opens" = "La tecla Win sola abre";
+"Windsify never records what you type." = "Windsify nunca registra lo que escribes.";
+"When a window is maximized" = "Al maximizar una ventana";
+"Let VS Code use its own shortcuts" = "Dejar que VS Code use sus atajos";
+"Arrange windows with Win+Arrow keys or by dragging to a screen edge" = "Organizar ventanas con Win+flechas o arrastrándolas al borde de la pantalla";
+"Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "Copiar y pegar con Ctrl+C y Ctrl+V en el terminal de VS Code";
+"Adds shortcut settings to VS Code and removes them when turned off." = "Añade ajustes de atajos a VS Code y los elimina al desactivarlo.";
+"Turn On" = "Activar";

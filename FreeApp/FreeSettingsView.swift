@@ -3,17 +3,15 @@ import SwiftUI
 struct FreeSettingsView: View {
     @ObservedObject var appState: FreeAppState
     @State private var showsShortcutHelp = false
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Form {
             LanguageSettingsSection()
-            Section("Windows keyboard essentials") {
-                SearchProviderPicker()
-                if let message = appState.codeEditorMigrationMessage { Text(L10n.text(message)) }
-                Text(L10n.text("Free uses generic Windows shortcuts throughout editors, including embedded terminals. Ctrl+C becomes copy there, not interrupt. Pro adds pane-aware terminal support. Standalone terminal apps keep native Control shortcuts."))
-                    .font(.caption)
-                Toggle(
-                    "Enable Windows keyboard shortcuts",
+            Section {
+                SettingToggle(
+                    .windowsShortcuts,
+                    locale: locale,
                     isOn: Binding(
                         get: { appState.keyboardTranslationEnabled },
                         set: {
@@ -21,9 +19,20 @@ struct FreeSettingsView: View {
                         }
                     )
                 )
+                SearchProviderPicker()
+                if let message = appState.codeEditorMigrationMessage { Text(L10n.text(message)) }
+                Text(L10n.text("Free uses generic Windows shortcuts throughout editors, including embedded terminals. Ctrl+C becomes copy there, not interrupt. Pro adds pane-aware terminal support. Standalone terminal apps keep native Control shortcuts."))
+                    .font(.caption)
 
-                LabeledContent("Keyboard engine") {
-                    Text(L10n.text(appState.engineStatus))
+                if SettingStatusVisibility.showsEngineStatus(
+                    enabled: appState.keyboardTranslationEnabled,
+                    running: appState.keyboardEngineIsRunning,
+                    permissionMissing: appState.accessibilityStatus != .granted,
+                    blockedByConflict: appState.keyboardIsBlockedByConflicts
+                ) {
+                    LabeledContent("Keyboard engine") {
+                        Text(L10n.text(appState.engineStatus))
+                    }
                 }
 
                 if appState.accessibilityStatus == .notGranted {
@@ -45,6 +54,8 @@ struct FreeSettingsView: View {
                     )
                     .foregroundStyle(.orange)
                 }
+            } header: {
+                Text("Keyboard")
             }
 
             Section("Included shortcuts") {
@@ -84,8 +95,9 @@ struct FreeSettingsView: View {
             }
 
             Section("General") {
-                Toggle(
-                    "Launch Windsify at login",
+                SettingToggle(
+                    .launchAtLoginFree,
+                    locale: locale,
                     isOn: Binding(
                         get: { appState.launchAtLoginEnabled },
                         set: { appState.setLaunchAtLoginEnabled($0) }

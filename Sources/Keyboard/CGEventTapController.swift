@@ -262,6 +262,12 @@ final class CGEventTapController {
             newRunLoopSource,
             .commonModes
         )
+        // Key events keep flowing while window placement waits on the main thread.
+        CFRunLoopAddSource(
+            CFRunLoopGetMain(),
+            newRunLoopSource,
+            KeyHandlingRunLoop.mode
+        )
         CGEvent.tapEnable(tap: newEventTap, enable: true)
         // Warm Electron's AX connection on app activation, outside key handling.
         // This stores no focus result: every mapped press still checks fresh focus.
@@ -293,6 +299,11 @@ final class CGEventTapController {
                 CFRunLoopGetMain(),
                 runLoopSource,
                 .commonModes
+            )
+            CFRunLoopRemoveSource(
+                CFRunLoopGetMain(),
+                runLoopSource,
+                KeyHandlingRunLoop.mode
             )
             self.runLoopSource = nil
         }
@@ -329,7 +340,7 @@ final class CGEventTapController {
         )
     }
 
-    private func handleEvent(
+    func handleEvent(
         proxy: CGEventTapProxy,
         type: CGEventType,
         event: CGEvent
@@ -363,12 +374,13 @@ final class CGEventTapController {
         let physicalStroke = (type == .keyDown || type == .keyUp)
             ? KeyboardStroke(keyCode: rawKeyCode, phase: stroke.phase, modifiers: stroke.modifiers)
             : stroke
+        let isRepeat = Self.isAutoRepeat(event, type: type)
 
-        if nativeTransactions.continues(physicalStroke, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0) {
+        if nativeTransactions.continues(physicalStroke, isRepeat: isRepeat) {
             return Unmanaged.passUnretained(event)
         }
 
-        if event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+        if isRepeat,
            let replacements = replacementTransactions
                .autoRepeatReplacements(for: physicalStroke) {
             switch dispatchReplacements(
@@ -412,7 +424,7 @@ final class CGEventTapController {
         }
 
         if stroke.phase == .down,
-           event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+           !isRepeat,
            let staleReleases = replacementTransactions.keyUpReplacements(
                for: KeyboardStroke(
                    keyCode: physicalStroke.keyCode,
@@ -428,17 +440,29 @@ final class CGEventTapController {
             return nil
         }
 
-        if commandHandler?(physicalStroke, event.getIntegerValueField(.keyboardEventAutorepeat) != 0) == true {
+        if commandHandler?(physicalStroke, isRepeat) == true {
             _ = windowsKeyTapTracker.observe(stroke)
             return nil
+        }
+
+        // Media keys keep their macOS action. Only Alt+F4 and Ctrl+F4 on the
+        // media-mode F4 key are translated; real F1-F12 key events keep their
+        // Windsify rules (Finder F2, browser F5 and the rest).
+        if type == Self.systemDefinedEventType,
+           !Self.isMediaRowCloseChord(stroke) {
+            _ = windowsKeyTapTracker.observe(stroke)
+            if physicalStroke.phase == .down {
+                nativeTransactions.begin(physicalStroke.keyCode)
+            }
+            return Unmanaged.passUnretained(event)
         }
 
         if passesThroughBeforeContext(stroke, originalKeyCode: (type == .keyDown || type == .keyUp) ? rawKeyCode : nil) {
             if UnmappedTypingFastPath.passesThrough(stroke) {
                 // Same bookkeeping as an evaluated pass-through below: a held
                 // letter stays native if Control is added before key-up.
-                if type == .keyDown {
-                    nativeTransactions.begin(rawKeyCode)
+                if physicalStroke.phase == .down {
+                    nativeTransactions.begin(physicalStroke.keyCode)
                 }
                 return Unmanaged.passUnretained(event)
             }
@@ -473,19 +497,10 @@ final class CGEventTapController {
 
         switch decision.action {
         case .passThrough:
-            if type == .keyDown {
-                nativeTransactions.begin(rawKeyCode)
-            }
-            if type == Self.systemDefinedEventType,
-               decision.ruleID == "native.unmapped" {
-                guard let events = syntheticEventFactory.events(
-                    for: [stroke],
-                    preservingAutoRepeatFrom: event
-                ) else {
-                    return Unmanaged.passUnretained(event)
-                }
-                post(events, proxy: proxy)
-                return nil
+            // A native press keeps a native release even if a modifier is
+            // added before the key is let go.
+            if physicalStroke.phase == .down {
+                nativeTransactions.begin(physicalStroke.keyCode)
             }
             return Unmanaged.passUnretained(event)
 
@@ -692,6 +707,24 @@ final class CGEventTapController {
             value: syntheticEventMarker
         )
         return true
+    }
+
+    /// The only media-key chords Windsify translates: Alt+F4 and Ctrl+F4 on
+    /// the media-mode F4 key. The decoder has already removed Fn.
+    static func isMediaRowCloseChord(_ stroke: KeyboardStroke) -> Bool {
+        stroke.keyCode == MacKeyCode.f4
+            && (stroke.modifiers == [.option] || stroke.modifiers == [.control])
+    }
+
+    /// Media events carry their repeat flag in data1 bit 0, not in the
+    /// keyboard autorepeat field.
+    static func isAutoRepeat(_ event: CGEvent, type: CGEventType) -> Bool {
+        if type == Self.systemDefinedEventType {
+            guard let appKitEvent = NSEvent(cgEvent: event),
+                  appKitEvent.subtype.rawValue == 8 else { return false }
+            return appKitEvent.data1 & 1 != 0
+        }
+        return event.getIntegerValueField(.keyboardEventAutorepeat) != 0
     }
 
     static func keyboardStroke(

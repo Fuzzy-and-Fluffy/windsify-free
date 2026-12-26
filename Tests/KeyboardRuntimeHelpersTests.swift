@@ -1305,4 +1305,306 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         XCTAssertNil(FunctionRowMetadata.sanitizedSummary("0x0007003d"))
         XCTAssertNil(FunctionRowMetadata.sanitizedSummary(String(repeating: "a", count: 9000)))
     }
+
+    // Issue 21: dedicated Volume Up/Down and Mute keys (for example on a
+    // Logitech K520) arrive as NX_SYSDEFINED auxiliary-key events. With no
+    // Windsify rule for the resulting F-key chord, the tap must return the
+    // original media event instead of replacing it with a plain F10-F12.
+    // Fn plus a top-row key, or Apple's standard function-key setting,
+    // delivers ordinary F1-F12 key codes, which must still reach the app.
+    // Mapped chords from the media row must still translate.
+    static func assertMediaRowBehavior(
+        engine: any KeyboardMappingEvaluating,
+        premium: Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        var syntheticSourceRequests = 0
+        var bundleIdentifier = "com.apple.TextEdit"
+        let controller = CGEventTapController(
+            engine: engine,
+            contextProvider: { MappingContext(bundleIdentifier: bundleIdentifier) },
+            syntheticEventFactory: SyntheticKeyboardEventFactory(sourceProvider: { _ in
+                syntheticSourceRequests += 1
+                return CGEventSource(stateID: .privateState)
+            })
+        )
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let systemDefined = try XCTUnwrap(CGEventType(rawValue: 14))
+        func media(_ keyType: Int32, _ state: Int, _ flags: NSEvent.ModifierFlags = []) throws -> CGEvent {
+            try XCTUnwrap(NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: flags,
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                data1: (Int(keyType) << 16) | (state << 8), data2: -1
+            )?.cgEvent)
+        }
+        func key(_ code: CGKeyCode, down: Bool, flags: CGEventFlags = []) throws -> CGEvent {
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState),
+                                              virtualKey: code, keyDown: down))
+            event.flags = flags
+            return event
+        }
+        func passesOriginal(_ event: CGEvent, _ type: CGEventType) -> Bool {
+            controller.handleEvent(proxy: proxy, type: type, event: event)?
+                .takeUnretainedValue() === event
+        }
+        // A mapped chord: the original is consumed and one replacement is
+        // built for each of key down and key up.
+        func translates(_ keyType: Int32, _ flags: NSEvent.ModifierFlags, in app: String,
+                        _ label: String) throws {
+            bundleIdentifier = app
+            defer { bundleIdentifier = "com.apple.TextEdit" }
+            let before = syntheticSourceRequests
+            for state in [0xA, 0xB] {
+                XCTAssertNil(controller.handleEvent(proxy: proxy, type: systemDefined,
+                                                    event: try media(keyType, state, flags)),
+                             label, file: file, line: line)
+            }
+            XCTAssertEqual(syntheticSourceRequests - before, 2, label, file: file, line: line)
+        }
+
+        // Bug: Mute, Volume Down and Volume Up, with and without Fn.
+        for keyType in [NX_KEYTYPE_MUTE, NX_KEYTYPE_SOUND_DOWN, NX_KEYTYPE_SOUND_UP] {
+            for flags: NSEvent.ModifierFlags in [[], [.function]] {
+                for state in [0xA, 0xB] {
+                    XCTAssertTrue(passesOriginal(try media(keyType, state, flags), systemDefined),
+                                  "NX key type \(keyType) state \(state) flags \(flags.rawValue)",
+                                  file: file, line: line)
+                }
+            }
+        }
+        XCTAssertEqual(syntheticSourceRequests, 0, "no synthetic F-key replacement", file: file, line: line)
+
+        // Controls that already work: an unknown auxiliary key and ordinary
+        // kVK_VolumeUp/Down/Mute key codes.
+        for state in [0xA, 0xB] {
+            XCTAssertTrue(passesOriginal(try media(999, state), systemDefined), file: file, line: line)
+        }
+        for code: CGKeyCode in [72, 73, 74] {
+            for down in [true, false] {
+                XCTAssertTrue(passesOriginal(try key(code, down: down), down ? .keyDown : .keyUp),
+                              "key code \(code)", file: file, line: line)
+            }
+        }
+
+        // Fn plus a top-row key, or Apple's standard function-key setting,
+        // sends standard F1-F12 key codes, usually with SecondaryFn. They
+        // reach an ordinary app unchanged.
+        let standardFunctionKeys: [CGKeyCode] = [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111]
+        for code in standardFunctionKeys {
+            for flags: CGEventFlags in [[], [.maskSecondaryFn]] {
+                for down in [true, false] {
+                    XCTAssertTrue(passesOriginal(try key(code, down: down, flags: flags), down ? .keyDown : .keyUp),
+                                  "F-key code \(code) flags \(flags.rawValue)", file: file, line: line)
+                }
+            }
+        }
+        XCTAssertEqual(syntheticSourceRequests, 0, file: file, line: line)
+
+        // Only Alt+F4 and Ctrl+F4 on the media-mode F4 key translate, with
+        // or without Fn.
+        try translates(NX_KEYTYPE_LAUNCH_PANEL, [.option], in: "com.apple.TextEdit", "Alt+F4")
+        try translates(NX_KEYTYPE_LAUNCH_PANEL, [.option, .function], in: "com.apple.TextEdit", "Fn+Alt+F4")
+        try translates(NX_KEYTYPE_LAUNCH_PANEL, [.control], in: "com.apple.TextEdit", "Ctrl+F4")
+        try translates(33, [.option], in: "com.google.Chrome", "browser Alt+F4 on Launchpad")
+
+        // Every other media key stays native in both editions: Brightness Up
+        // in Finder, keyboard-backlight Down in a browser, Ctrl+Volume Up.
+        for (keyType, flags, app, label): (Int32, NSEvent.ModifierFlags, String, String) in [
+            (NX_KEYTYPE_BRIGHTNESS_UP, [], "com.apple.finder", "Finder Brightness Up"),
+            (NX_KEYTYPE_ILLUMINATION_DOWN, [], "com.google.Chrome", "browser backlight Down"),
+            (NX_KEYTYPE_SOUND_UP, [.control], "com.apple.TextEdit", "Ctrl+Volume Up"),
+            (NX_KEYTYPE_MUTE, [.control], "com.google.Chrome", "Ctrl+Mute"),
+            (NX_KEYTYPE_LAUNCH_PANEL, [.shift], "com.apple.TextEdit", "Shift+Launchpad"),
+        ] as [(Int32, NSEvent.ModifierFlags, String, String)] {
+            bundleIdentifier = app
+            for state in [0xA, 0xB] {
+                XCTAssertTrue(passesOriginal(try media(keyType, state, flags), systemDefined),
+                              "\(label) state \(state)", file: file, line: line)
+            }
+        }
+        bundleIdentifier = "com.apple.TextEdit"
+        XCTAssertEqual(syntheticSourceRequests, 8, "only the four F4 close chords", file: file, line: line)
+
+        // Real F-key events keep their Windsify meaning.
+        func realKeyTranslates(_ code: CGKeyCode, _ flags: CGEventFlags, in app: String,
+                               _ label: String) throws {
+            bundleIdentifier = app
+            defer { bundleIdentifier = "com.apple.TextEdit" }
+            for down in [true, false] {
+                // Translated: replaced (nil) or rewritten in place with the marker.
+                let event = try key(code, down: down, flags: flags)
+                let translated = withExtendedLifetime(event) {
+                    controller.handleEvent(proxy: proxy, type: down ? .keyDown : .keyUp, event: event)
+                        .map {
+                            $0.takeUnretainedValue().getIntegerValueField(.eventSourceUserData)
+                                == CGEventTapController.syntheticEventMarker
+                        } ?? true
+                }
+                XCTAssertTrue(translated, label, file: file, line: line)
+            }
+        }
+        try realKeyTranslates(111, .maskControl, in: "com.apple.TextEdit", "Ctrl+F12")
+        try realKeyTranslates(118, .maskAlternate, in: "com.apple.TextEdit", "Alt+F4")
+        if premium {
+            try realKeyTranslates(120, [], in: "com.apple.finder", "Finder F2")
+            try realKeyTranslates(96, .maskSecondaryFn, in: "com.google.Chrome", "browser Fn+F5")
+        }
+    }
+
+    // A media press that went through natively must have its native release
+    // go through too, even if Ctrl or Option was added before release; a
+    // mapped press must get its mapped release after the modifier is let go.
+    // Repeats follow their press, and secure input, excluded apps and remote
+    // desktops keep every media event native.
+    static func assertMediaKeyTransactions(
+        engine: any KeyboardMappingEvaluating,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        var syntheticSourceRequests = 0
+        var context = MappingContext(bundleIdentifier: "com.apple.TextEdit")
+        let controller = CGEventTapController(
+            engine: engine,
+            contextProvider: { context },
+            syntheticEventFactory: SyntheticKeyboardEventFactory(sourceProvider: { _ in
+                syntheticSourceRequests += 1
+                return CGEventSource(stateID: .privateState)
+            })
+        )
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let systemDefined = try XCTUnwrap(CGEventType(rawValue: 14))
+        func media(_ keyType: Int32, _ state: Int, _ flags: NSEvent.ModifierFlags = [],
+                   repeat isRepeat: Bool = false) throws -> CGEvent {
+            try XCTUnwrap(NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: flags,
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                data1: (Int(keyType) << 16) | (state << 8) | (isRepeat ? 1 : 0), data2: -1
+            )?.cgEvent)
+        }
+        func native(_ event: CGEvent, _ label: String) {
+            let before = syntheticSourceRequests
+            XCTAssertTrue(controller.handleEvent(proxy: proxy, type: systemDefined, event: event)?
+                .takeUnretainedValue() === event, label, file: file, line: line)
+            XCTAssertEqual(syntheticSourceRequests, before, label, file: file, line: line)
+        }
+        func mapped(_ event: CGEvent, _ label: String) {
+            let before = syntheticSourceRequests
+            XCTAssertNil(controller.handleEvent(proxy: proxy, type: systemDefined, event: event),
+                         label, file: file, line: line)
+            XCTAssertEqual(syntheticSourceRequests - before, 1, label, file: file, line: line)
+        }
+
+        // Native press, modifier added before release: the release stays native.
+        for keyType in [NX_KEYTYPE_SOUND_UP, NX_KEYTYPE_BRIGHTNESS_UP] {
+            for added: NSEvent.ModifierFlags in [[.control], [.option]] {
+                let label = "NX \(keyType) + \(added.rawValue)"
+                native(try media(keyType, 0xA), label + " down")
+                native(try media(keyType, 0xA, added, repeat: true), label + " repeat")
+                native(try media(keyType, 0xB, added), label + " up")
+            }
+        }
+
+        // Mapped press, modifier released before the key: the release stays mapped.
+        let mappedChords: [(Int32, NSEvent.ModifierFlags)] = [
+            (NX_KEYTYPE_LAUNCH_PANEL, .option),  // Alt+F4
+            (NX_KEYTYPE_LAUNCH_PANEL, .control), // Ctrl+F4
+        ]
+        for (keyType, modifier) in mappedChords {
+            let label = "NX \(keyType) mapped with \(modifier.rawValue)"
+            mapped(try media(keyType, 0xA, modifier), label + " down")
+            mapped(try media(keyType, 0xA, modifier, repeat: true), label + " repeat")
+            mapped(try media(keyType, 0xB), label + " up")
+            // The next bare press is native again.
+            native(try media(keyType, 0xA), label + " next down")
+            native(try media(keyType, 0xB), label + " next up")
+        }
+
+        // Ctrl+Volume Up is not mapped: held, with Ctrl released or Option
+        // added before release, press, repeat and release all stay native.
+        for (keyType, pressed, released): (Int32, NSEvent.ModifierFlags, NSEvent.ModifierFlags) in [
+            (NX_KEYTYPE_SOUND_UP, [.control], []),
+            (NX_KEYTYPE_SOUND_UP, [.control], [.control, .option]),
+            (NX_KEYTYPE_BRIGHTNESS_UP, [.control], []),
+        ] as [(Int32, NSEvent.ModifierFlags, NSEvent.ModifierFlags)] {
+            let label = "NX \(keyType) held with \(pressed.rawValue) released with \(released.rawValue)"
+            native(try media(keyType, 0xA, pressed), label + " down")
+            native(try media(keyType, 0xA, released, repeat: true), label + " repeat")
+            native(try media(keyType, 0xB, released), label + " up")
+        }
+
+        // Guarded contexts keep mapped and unmapped media chords native.
+        for (guarded, label) in [
+            (MappingContext(bundleIdentifier: "com.apple.TextEdit", isSecureInput: true), "secure input"),
+            (MappingContext(bundleIdentifier: "com.apple.TextEdit", keyboardMappingExcluded: true), "excluded app"),
+            (MappingContext(bundleIdentifier: "com.microsoft.rdc.macos"), "remote desktop"),
+        ] {
+            context = guarded
+            let chords: [(Int32, NSEvent.ModifierFlags)] = [
+                (NX_KEYTYPE_SOUND_UP, []), (NX_KEYTYPE_MUTE, [.control]),
+                (NX_KEYTYPE_LAUNCH_PANEL, [.option]),
+            ]
+            for (keyType, flags) in chords {
+                native(try media(keyType, 0xA, flags), "\(label) NX \(keyType) down")
+                native(try media(keyType, 0xA, flags, repeat: true), "\(label) NX \(keyType) repeat")
+                native(try media(keyType, 0xB, flags), "\(label) NX \(keyType) up")
+            }
+        }
+    }
+
+    // A media key pressed while Win is held cancels the Win tap: releasing
+    // Win must not open search. A bare Win tap is the positive control.
+    func testMediaKeyWhileWinHeldDoesNotOpenSearch() throws {
+        var opened: [String] = []
+        let controller = CGEventTapController(
+            engine: KeyboardMappingEngine(),
+            contextProvider: { MappingContext(bundleIdentifier: "com.apple.TextEdit") },
+            applicationOpener: { opened.append($0) }
+        )
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let systemDefined = try XCTUnwrap(CGEventType(rawValue: 14))
+        func win(down: Bool) throws -> CGEvent {
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: CGEventSource(stateID: .privateState),
+                                              virtualKey: CGKeyCode(MacKeyCode.leftCommand), keyDown: down))
+            event.type = .flagsChanged
+            event.flags = down ? .maskCommand : []
+            return event
+        }
+        func volumeUp(_ state: Int) throws -> CGEvent {
+            try XCTUnwrap(NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: [.command],
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                data1: (Int(NX_KEYTYPE_SOUND_UP) << 16) | (state << 8), data2: -1
+            )?.cgEvent)
+        }
+        func send(_ event: CGEvent, _ type: CGEventType) {
+            withExtendedLifetime(event) {
+                _ = controller.handleEvent(proxy: proxy, type: type, event: event)
+            }
+        }
+        func drainMainQueue() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+
+        send(try win(down: true), .flagsChanged)
+        send(try win(down: false), .flagsChanged)
+        drainMainQueue()
+        XCTAssertEqual(opened, ["com.apple.Spotlight"], "bare Win tap opens search")
+
+        send(try win(down: true), .flagsChanged)
+        let down = try volumeUp(0xA)
+        XCTAssertTrue(withExtendedLifetime(down) {
+            controller.handleEvent(proxy: proxy, type: systemDefined, event: down)?.takeUnretainedValue() === down
+        }, "Volume Up stays native while Win is held")
+        send(try volumeUp(0xB), systemDefined)
+        send(try win(down: false), .flagsChanged)
+        drainMainQueue()
+        XCTAssertEqual(opened, ["com.apple.Spotlight"], "Win+Volume Up does not open search")
+    }
+
+    func testMediaKeyTransactionsInFreePolicy() throws {
+        try Self.assertMediaKeyTransactions(engine: KeyboardMappingEngine())
+    }
+
+    func testUnmappedMediaKeysKeepNativeEventInFreePolicy() throws {
+        try Self.assertMediaRowBehavior(engine: KeyboardMappingEngine(), premium: false)
+    }
 }

@@ -20,7 +20,7 @@ final class AppLanguageTests: XCTestCase {
             defaults.set("owned-fixture", forKey: "unrelatedTestPreference")
             let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
             XCTAssertTrue(store.showsFirstLaunchChoice)
-            XCTAssertEqual(store.selection, .english)
+            XCTAssertEqual(store.selection, .system)
             store.select(choice)
             store.dismissFirstLaunchChoice()
             XCTAssertFalse(store.showsFirstLaunchChoice)
@@ -158,7 +158,7 @@ final class AppLanguageTests: XCTestCase {
             defer { defaults.removePersistentDomain(forName: suite) }
             let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
             XCTAssertTrue(store.showsFirstLaunchChoice)
-            XCTAssertEqual(store.selection, .english)
+            XCTAssertEqual(store.selection, .system)
             if makeChoice {
                 store.select(.traditionalChineseHongKong)
                 store.dismissFirstLaunchChoice()
@@ -167,9 +167,75 @@ final class AppLanguageTests: XCTestCase {
             // No version parameter: restart and future language releases use the same marker.
             let next = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
             XCTAssertFalse(next.showsFirstLaunchChoice)
-            XCTAssertEqual(next.selection, makeChoice ? .traditionalChineseHongKong : .english)
+            XCTAssertEqual(next.selection, makeChoice ? .traditionalChineseHongKong : .system)
             defaults.removeObject(forKey: AppLanguageStore.preferenceKey)
             XCTAssertFalse(AppLanguageStore(defaults: defaults, hasExistingInstallation: false).showsFirstLaunchChoice)
+        }
+    }
+
+    @MainActor
+    func testFreshInstallFollowsSystemAndShowsPageInResolvedLanguage() throws {
+        let cases: [([String], String)] = [
+            (["zh-Hans-CN"], "zh-Hans"), (["zh-TW"], "zh-Hant-TW"), (["zh-HK"], "zh-Hant-HK"),
+            (["pt-BR"], "pt-BR"), (["pt-PT"], "pt-BR"), (["ru-RU"], "en"), ([], "en")
+        ]
+        for (languages, expected) in cases {
+            let suite = "WindsifyLanguageTests.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: false, preferredLanguages: { languages })
+            XCTAssertTrue(store.showsFirstLaunchChoice, "\(languages)")
+            XCTAssertEqual(store.selection, .system, "\(languages)")
+            XCTAssertEqual(store.locale.identifier, expected, "\(languages)")
+            XCTAssertEqual(defaults.string(forKey: AppLanguageStore.preferenceKey), "system")
+            // The first-launch labels render from the same bundle lookup the page uses.
+            let bundle = Bundle(for: AppLanguageStore.self)
+            XCTAssertEqual(
+                L10n.text("Follow System", locale: store.locale, bundle: bundle),
+                L10n.text("Follow System", locale: Locale(identifier: expected), bundle: bundle)
+            )
+        }
+    }
+
+    @MainActor
+    func testFollowSystemTracksSystemLanguageChangesWhileRunning() throws {
+        let suite = "WindsifyLanguageTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var system = ["zh-TW"]
+        let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: false, preferredLanguages: { system })
+        XCTAssertEqual(store.selection, .system)
+        XCTAssertEqual(store.locale.identifier, "zh-Hant-TW")
+        system = ["ja-JP"]
+        XCTAssertEqual(store.locale.identifier, "ja")
+        system = ["ru-RU"]
+        XCTAssertEqual(store.locale.identifier, "en")
+    }
+
+    @MainActor
+    func testExistingInstallationsAndStoredChoicesAreNotChangedByFollowSystemDefault() throws {
+        // Upgrade from a version that never stored a choice, with a non-English system.
+        let legacySuite = "WindsifyLanguageTests.\(UUID().uuidString)"
+        let legacy = try XCTUnwrap(UserDefaults(suiteName: legacySuite))
+        defer { legacy.removePersistentDomain(forName: legacySuite) }
+        legacy.set(true, forKey: "keyboardTranslationEnabled")
+        let upgraded = AppLanguageStore(defaults: legacy, hasExistingInstallation: true, preferredLanguages: { ["zh-TW"] })
+        XCTAssertEqual(upgraded.selection, .english)
+        XCTAssertEqual(upgraded.locale.identifier, "en")
+        XCTAssertFalse(upgraded.showsFirstLaunchChoice)
+        XCTAssertEqual(legacy.string(forKey: AppLanguageStore.preferenceKey), "en")
+        XCTAssertEqual(AppLanguageStore(defaults: legacy, hasExistingInstallation: true, preferredLanguages: { ["zh-TW"] }).selection, .english)
+        // Stored choices, including an explicit English, survive on any system language.
+        for stored in AppLanguage.allCases {
+            let suite = "WindsifyLanguageTests.\(UUID().uuidString)"
+            let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+            defer { defaults.removePersistentDomain(forName: suite) }
+            defaults.set(stored.rawValue, forKey: AppLanguageStore.preferenceKey)
+            for existing in [true, false] {
+                let store = AppLanguageStore(defaults: defaults, hasExistingInstallation: existing, preferredLanguages: { ["ja-JP"] })
+                XCTAssertEqual(store.selection, stored)
+                XCTAssertEqual(defaults.string(forKey: AppLanguageStore.preferenceKey), stored.rawValue)
+            }
         }
     }
 
@@ -239,12 +305,50 @@ final class AppLanguageTests: XCTestCase {
             XCTAssertEqual(L10n.text("Shortcut Help", locale: locale, bundle: bundle), shortcut)
             XCTAssertEqual(L10n.text("Copy report", locale: locale, bundle: bundle), copy)
             XCTAssertEqual(L10n.text("Accessibility", locale: locale, bundle: bundle), "輔助使用")
-            if identifier == "zh-Hant-TW" || identifier == "zh-Hant-HK" {
-                XCTAssertEqual(L10n.text("Automatically configure VS Code terminal", locale: locale, bundle: bundle), "自動設定 VS Code 終端機")
-            }
+            XCTAssertEqual(L10n.text("Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal", locale: locale, bundle: bundle),
+                           "在 VS Code 終端機裡用 Ctrl+C、Ctrl+V \(copy == "拷貝報告" ? "拷貝" : "複製")貼上")
             XCTAssertEqual(L10n.message("Polar is temporarily busy. Try again in 12 seconds.", locale: locale), "Polar 暫時繁忙，請在 12 秒後重試。")
             XCTAssertEqual(L10n.text("Untranslated future message", locale: locale, bundle: bundle), "Untranslated future message")
         }
+    }
+}
+
+final class SettingCopyTests: XCTestCase {
+    /// Every visible settings row and group has a title in all shipped languages.
+    func testEverySettingTitleExistsInEveryLanguage() throws {
+        let bundle = Bundle.main
+        let englishURL = try XCTUnwrap(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "en"))
+        let english = try XCTUnwrap(NSDictionary(contentsOf: englishURL) as? [String: String])
+        let groups = ["Keyboard", "Window Management", "VS Code", "Accessibility", "Windsify never records what you type."]
+        let keys = SettingCopy.allCases.flatMap { [$0.title] + [$0.detail].compactMap { $0 } } + groups
+        XCTAssertEqual(AppLanguage.supportedLocalizations.count, 12)
+        for identifier in AppLanguage.supportedLocalizations {
+            let url = try XCTUnwrap(bundle.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: identifier))
+            let table = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+            for key in keys {
+                let value = try XCTUnwrap(table[key], "Missing \(identifier): \(key)")
+                XCTAssertFalse(value.isEmpty, "\(identifier): \(key)")
+                if identifier != "en", key != "VS Code" {
+                    XCTAssertNotEqual(value, english[key], "Untranslated \(identifier): \(key)")
+                }
+            }
+        }
+    }
+
+    /// Titles explain themselves; only the VS Code terminal row needs small text.
+    func testOnlyTheTerminalRowHasSmallText() {
+        XCTAssertEqual(SettingCopy.allCases.filter { $0.detail != nil }, [.vscodeTerminal])
+    }
+
+    func testEngineStatusRowsAppearOnlyWhenShortcutsCannotRun() {
+        typealias V = SettingStatusVisibility
+        XCTAssertFalse(V.showsEngineStatus(enabled: true, running: true, permissionMissing: false, blockedByConflict: false))
+        XCTAssertFalse(V.showsEngineStatus(enabled: false, running: false, permissionMissing: false, blockedByConflict: false))
+        XCTAssertTrue(V.showsEngineStatus(enabled: true, running: false, permissionMissing: false, blockedByConflict: false))
+        XCTAssertTrue(V.showsEngineStatus(enabled: false, running: false, permissionMissing: true, blockedByConflict: false))
+        XCTAssertTrue(V.showsEngineStatus(enabled: true, running: true, permissionMissing: true, blockedByConflict: false))
+        XCTAssertTrue(V.showsEngineStatus(enabled: false, running: false, permissionMissing: false, blockedByConflict: true))
+        XCTAssertTrue(V.showsEngineStatus(enabled: true, running: false, permissionMissing: false, blockedByConflict: true))
     }
 }
 
@@ -266,9 +370,10 @@ extension AppLanguageTests {
             let suite = "WindsifyLanguageScreenshots.\(UUID().uuidString)"
             let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
             defer { defaults.removePersistentDomain(forName: suite) }
-            let language = AppLanguageStore(defaults: defaults, hasExistingInstallation: false)
+            // Pin the system language so the evidence does not depend on the test machine.
+            let language = AppLanguageStore(defaults: defaults, hasExistingInstallation: false, preferredLanguages: { ["en"] })
             XCTAssertTrue(language.showsFirstLaunchChoice)
-            // A fresh install preselects English; show the zh-Hant state only after that choice is made.
+            // A fresh install preselects Follow System; show zh-Hant only after an explicit choice.
             if identifier == "zh-Hant" { language.select(.traditionalChineseTaiwan) }
             let fixture = LanguageScreenshotFixture()
             let state = AppState(

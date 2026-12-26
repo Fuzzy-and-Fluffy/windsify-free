@@ -84,7 +84,7 @@ private struct FreeMenuBarView: View {
 
     var body: some View {
         Toggle(
-            "Windows keyboard shortcuts",
+            "Use Windows shortcuts",
             isOn: Binding(
                 get: { appState.keyboardTranslationEnabled },
                 set: { appState.setKeyboardTranslationEnabled($0) }

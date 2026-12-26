@@ -133,7 +133,8 @@ final class FreeAppState: ObservableObject {
             let trusted = self.accessibilityAuthorizer.isTrusted
             guard trusted != (self.accessibilityStatus == .granted)
                     || (trusted && !self.keyboardController.isRunning)
-                    || (trusted && self.menuAccessPending && self.isActive()) else { return }
+                    || (trusted && self.menuAccessPending && self.isActive())
+                    || self.conflictDiagnostics.configurationChanged() else { return }
             self.refresh()
         }
         refresh()

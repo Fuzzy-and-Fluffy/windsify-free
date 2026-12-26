@@ -31,6 +31,8 @@ final class FreeStartupTests: XCTestCase {
     private final class Diagnostics: ConflictDiagnosing {
         var scans = 0
         var findings: [ConflictFinding] = []
+        var changed = false
+        func configurationChanged() -> Bool { changed }
         func scan() -> [ConflictFinding] {
             scans += 1
             return findings
@@ -74,6 +76,23 @@ final class FreeStartupTests: XCTestCase {
         )
         _ = WindsifyFreeApp.launchState(state, checks: checks.eraseToAnyPublisher())
         return state
+    }
+
+    func testHealthCheckRescansARunningEngineOnlyWhenConfigurationChanged() {
+        let state = launch()
+        XCTAssertTrue(state.keyboardEngineIsRunning)
+        diagnostics.findings = [ConflictFinding(
+            id: "system.test", title: "Test", message: "Test", recommendation: "Test",
+            severity: .blocking, affectedCapabilities: [.keyboardTranslation]
+        )]
+        let scans = diagnostics.scans
+        checks.send(())
+        XCTAssertEqual(diagnostics.scans, scans)
+        XCTAssertTrue(state.keyboardEngineIsRunning)
+
+        diagnostics.changed = true
+        checks.send(())
+        XCTAssertFalse(state.keyboardEngineIsRunning)
     }
 
     func testEnableBeforeTrustRequestsOnceOnReturn() {

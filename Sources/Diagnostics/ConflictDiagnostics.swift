@@ -60,8 +60,11 @@ struct ConflictSnapshot: Equatable {
     var runningApplicationBundleIdentifiers: Set<String> = []
     var runningProcessNames: Set<String> = []
     var hidutilUserKeyMappingCount = 0
+    var hidutilMappingOnlyWarns = false
     var activeMacOSModifierMappingKeys: Set<String> = []
     var uncertainMacOSModifierMappingKeys: Set<String> = []
+    /// Whether Karabiner-Elements 16 or later applies a configuration that changes keys.
+    var karabinerConfigurationRemaps = false
 }
 
 protocol ConflictRule {
@@ -70,10 +73,21 @@ protocol ConflictRule {
 
 protocol ConflictSnapshotProviding {
     func snapshot() -> ConflictSnapshot
+    func configurationChanged() -> Bool
+}
+
+extension ConflictSnapshotProviding {
+    func configurationChanged() -> Bool { false }
 }
 
 protocol ConflictDiagnosing {
     func scan() -> [ConflictFinding]
+    /// Whether something the last scan read has changed since.
+    func configurationChanged() -> Bool
+}
+
+extension ConflictDiagnosing {
+    func configurationChanged() -> Bool { false }
 }
 
 struct ConflictRuleEvaluator {
@@ -100,9 +114,19 @@ struct ConflictDiagnostics: ConflictDiagnosing {
     func scan() -> [ConflictFinding] {
         evaluator.evaluate(snapshotProvider.snapshot())
     }
+
+    func configurationChanged() -> Bool {
+        snapshotProvider.configurationChanged()
+    }
 }
 
 enum ConflictRules {
+    /// Version 16 and later keep these running even when it changes no keys.
+    static let karabinerBackgroundProcesses: Set<String> = [
+        KarabinerRemapMonitor.coreService,
+        KarabinerRemapMonitor.userServer,
+    ]
+
     static let standard: [any ConflictRule] = [
         ApplicationConflictRule(
             id: "app.karabiner-elements",
@@ -116,7 +140,8 @@ enum ConflictRules {
             ],
             severity: .blocking,
             capabilityDescription: "keyboard remapping",
-            affectedCapabilities: [.keyboardTranslation]
+            affectedCapabilities: [.keyboardTranslation],
+            remapGatedProcessNames: karabinerBackgroundProcesses
         ),
         ApplicationConflictRule(
             id: "app.rectangle",
@@ -164,6 +189,8 @@ struct ApplicationConflictRule: ConflictRule {
     let severity: ConflictSeverity
     let capabilityDescription: String
     let affectedCapabilities: Set<ConflictCapability>
+    /// Processes that block only while the configuration changes keys.
+    let remapGatedProcessNames: Set<String>
 
     init(
         id: String,
@@ -172,8 +199,10 @@ struct ApplicationConflictRule: ConflictRule {
         processNameFragments: Set<String>,
         severity: ConflictSeverity,
         capabilityDescription: String,
-        affectedCapabilities: Set<ConflictCapability>
+        affectedCapabilities: Set<ConflictCapability>,
+        remapGatedProcessNames: Set<String> = []
     ) {
+        self.remapGatedProcessNames = remapGatedProcessNames
         self.id = id
         self.title = title
         self.bundleIdentifiers = Set(bundleIdentifiers.map(Self.normalize))
@@ -200,7 +229,14 @@ struct ApplicationConflictRule: ConflictRule {
                 processName.contains($0)
             }
         }
-        let running = runningByBundleID || runningByProcessName
+        let runningGated = !snapshot.runningProcessNames
+            .isDisjoint(with: remapGatedProcessNames)
+        let running = runningByBundleID || runningByProcessName || runningGated
+        // An older process name always blocks. With only the newer processes,
+        // an open settings window does not override the configuration.
+        let blocks = runningByProcessName
+            || (runningGated
+                ? snapshot.karabinerConfigurationRemaps : runningByBundleID)
 
         guard installed || running else {
             return []
@@ -219,7 +255,7 @@ struct ApplicationConflictRule: ConflictRule {
         }
 
         let effectiveSeverity: ConflictSeverity =
-            running ? severity : .warning
+            blocks ? severity : .warning
         let recommendation: String
         if effectiveSeverity == .blocking {
             recommendation = "Pause or quit it, then refresh diagnostics "
@@ -268,7 +304,7 @@ struct HIDUtilConflictRule: ConflictRule {
                 recommendation: "Review the mapping before enabling the "
                     + "keyboard translation layer. The window manager will "
                     + "not remove it.",
-                severity: .blocking,
+                severity: snapshot.hidutilMappingOnlyWarns ? .warning : .blocking,
                 affectedCapabilities: [.keyboardTranslation],
                 messageFormat: "A system-level hidutil UserKeyMapping contains %@ active mapping(s), which can transform keys before Windsify Mac receives them.",
                 messageArguments: [String(snapshot.hidutilUserKeyMappingCount)]
@@ -444,6 +480,8 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
     private let connectedKeyboardsOverride: Set<ModifierKeyboardIdentity>?
     private let globalDomainOverride: [String: Any]?
     private let commandRunner: ((String, [String]) -> String?)?
+    private let processNamesOverride: Set<String>?
+    private let karabiner: KarabinerRemapMonitor
 
     init(
         fileManager: FileManager = .default,
@@ -451,18 +489,29 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
         hostIdentifierOverride: String? = nil,
         connectedKeyboardsOverride: Set<ModifierKeyboardIdentity>? = nil,
         globalDomainOverride: [String: Any]? = nil,
-        commandRunner: ((String, [String]) -> String?)? = nil
+        commandRunner: ((String, [String]) -> String?)? = nil,
+        processNamesOverride: Set<String>? = nil,
+        karabiner: KarabinerRemapMonitor? = nil
     ) {
+        self.processNamesOverride = processNamesOverride
         self.fileManager = fileManager
         self.homeDirectory = homeDirectory
         self.hostIdentifierOverride = hostIdentifierOverride
         self.connectedKeyboardsOverride = connectedKeyboardsOverride
         self.globalDomainOverride = globalDomainOverride
         self.commandRunner = commandRunner
+        self.karabiner = karabiner
+            ?? KarabinerRemapMonitor(homeDirectory: homeDirectory)
+    }
+
+    func configurationChanged() -> Bool {
+        karabiner.needsRescan
     }
 
     func snapshot() -> ConflictSnapshot {
         let modifierEvidence = macOSModifierMappingEvidence()
+        let processNames = processNamesOverride ?? runningProcessNames()
+        let hidutil = hidutilUserKeyMappings()
         return ConflictSnapshot(
             installedApplicationBundleIdentifiers:
                 installedApplicationBundleIdentifiers(),
@@ -471,10 +520,14 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
                     $0.bundleIdentifier?.lowercased()
                 }
             ),
-            runningProcessNames: runningProcessNames(),
-            hidutilUserKeyMappingCount: hidutilUserKeyMappingCount(),
+            runningProcessNames: processNames,
+            hidutilUserKeyMappingCount: hidutil.count,
+            hidutilMappingOnlyWarns: hidutil.onlyWarns,
             activeMacOSModifierMappingKeys: modifierEvidence.activeKeys,
-            uncertainMacOSModifierMappingKeys: modifierEvidence.uncertainKeys
+            uncertainMacOSModifierMappingKeys: modifierEvidence.uncertainKeys,
+            karabinerConfigurationRemaps: karabiner.remaps(
+                processNames: processNames
+            )
         )
     }
 
@@ -511,15 +564,24 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
     private func runningProcessNames() -> Set<String> {
         let estimate = proc_listallpids(nil, 0)
         guard estimate > 0 else { return [] }
-        var pids = [pid_t](repeating: 0, count: Int(estimate) + 64)
-        let count = proc_listallpids(
-            &pids, Int32(pids.count * MemoryLayout<pid_t>.stride)
-        )
+        var capacity = Int(estimate) + 64
+        var pids: [pid_t] = []
+        var count: Int32 = 0
+        // A full buffer may be truncated: the list grew, so read it again.
+        for _ in 0..<3 {
+            pids = [pid_t](repeating: 0, count: capacity)
+            count = proc_listallpids(
+                &pids, Int32(capacity * MemoryLayout<pid_t>.stride)
+            )
+            if count < capacity { break }
+            capacity *= 2
+        }
         var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         let size = UInt32(buffer.count)
         var names: Set<String> = []
         for pid in pids.prefix(Int(max(count, 0))) where pid > 0 {
-            // Some processes withhold their path but still report a name.
+            // Without a path, such as after the executable is deleted, the
+            // name fallback works only for the current user's processes.
             guard proc_pidpath(pid, &buffer, size) > 0
                     || proc_name(pid, &buffer, size) > 0 else { continue }
             names.insert(
@@ -531,20 +593,44 @@ struct SystemConflictSnapshotProvider: ConflictSnapshotProviding {
         return names
     }
 
-    private func hidutilUserKeyMappingCount() -> Int {
+    private func hidutilUserKeyMappings() -> (count: Int, onlyWarns: Bool) {
         let run = commandRunner ?? runReadOnlyProcess
         guard let output = run(
             "/usr/bin/hidutil", ["property", "--get", "UserKeyMapping"]
         ) else {
-            return 0
+            return (0, false)
         }
 
-        if output.contains("(null)") || output.trimmingCharacters(
-            in: .whitespacesAndNewlines
-        ).isEmpty {
-            return 0
-        }
+        return (Self.userKeyMappingCount(inHIDUtilOutput: output),
+                Self.hidutilMappingOnlyWarns(output))
+    }
 
+    /// Release 1.4.28 counted nothing when the output held `(null)`, as the
+    /// per-service table of newer macOS does. A mapping found only there warns
+    /// instead of pausing, so an update does not newly pause anyone. Which
+    /// hidutil mappings pause is decided here.
+    static func hidutilMappingOnlyWarns(_ output: String) -> Bool {
+        output.contains("(null)")
+    }
+
+    /// Counts mappings without relying on the layout. Newer macOS prints one
+    /// row per HID service, mostly `(null)`, and can repeat a mapping on
+    /// several rows, so identical dictionaries count once.
+    static func userKeyMappingCount(inHIDUtilOutput output: String) -> Int {
+        let entries = Set(output.matches(
+            of: #/\{[^{}]*HIDKeyboardModifierMappingSrc[^{}]*\}/#
+        ).map { String($0.output.filter { !$0.isWhitespace }) })
+        if !entries.isEmpty {
+            guard hidutilMappingOnlyWarns(output) else { return entries.count }
+            // A key mapped to itself changes nothing.
+            return entries.filter { entry in
+                guard let source = entry.firstMatch(of: #/MappingSrc=([^;}]+)/#),
+                      let destination = entry.firstMatch(of: #/MappingDst=([^;}]+)/#)
+                else { return true }
+                return source.output.1 != destination.output.1
+            }.count
+        }
+        // No complete entry: an unexplained key or dictionary still counts.
         let sourceKey = "HIDKeyboardModifierMappingSrc"
         let count = output.components(separatedBy: sourceKey).count - 1
         return max(count, output.contains("{") ? 1 : 0)

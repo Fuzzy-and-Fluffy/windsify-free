@@ -4,6 +4,91 @@ import XCTest
 final class FreeKeyboardEngineTests: XCTestCase {
     private let engine = KeyboardMappingEngine()
 
+    func testControlHOpensHistoryInDocumentedBrowsers() {
+        let commandY = [
+            "com.google.Chrome", "com.google.Chrome.beta",
+            "com.google.Chrome.canary", "com.microsoft.edgemac",
+            "com.brave.Browser", "company.thebrowser.Browser", "com.apple.Safari",
+        ]
+        for bundleIdentifier in commandY {
+            for phase in [KeyPhase.down, .up] {
+                XCTAssertEqual(
+                    engine.evaluate(
+                        KeyboardStroke(keyCode: MacKeyCode.h, phase: phase, modifiers: [.control]),
+                        context: MappingContext(bundleIdentifier: bundleIdentifier)
+                    ),
+                    RuleDecision(
+                        ruleID: "browser.control-h-history",
+                        action: .replace([
+                            KeyboardStroke(keyCode: MacKeyCode.y, phase: phase, modifiers: [.command]),
+                        ])
+                    ),
+                    bundleIdentifier
+                )
+            }
+        }
+        for bundleIdentifier in [
+            "com.operasoftware.Opera", "org.mozilla.firefox",
+            "org.mozilla.firefoxdeveloperedition",
+        ] {
+            XCTAssertEqual(
+                engine.evaluate(
+                    KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control]),
+                    context: MappingContext(bundleIdentifier: bundleIdentifier)
+                ).action,
+                .replace([KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.command, .shift])]),
+                bundleIdentifier
+            )
+        }
+    }
+
+    func testControlHKeepsOrdinaryMappingWhereNoHistoryShortcutIsDocumented() {
+        let hide = RuleDecision(
+            ruleID: "generic.control-to-command",
+            action: .replace([KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.command])])
+        )
+        for bundleIdentifier in [
+            "com.operasoftware.OperaGX", "com.apple.TextEdit",
+        ] {
+            XCTAssertEqual(
+                engine.evaluate(
+                    KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control]),
+                    context: MappingContext(bundleIdentifier: bundleIdentifier)
+                ),
+                hide,
+                bundleIdentifier
+            )
+        }
+        // Only the exact Ctrl+H chord changes.
+        XCTAssertEqual(
+            engine.evaluate(
+                KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control, .shift]),
+                context: MappingContext(bundleIdentifier: "com.google.Chrome")
+            ).ruleID,
+            "generic.control-to-command"
+        )
+    }
+
+    func testControlHInBrowserStillRespectsGuards() {
+        let stroke = KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control])
+        XCTAssertEqual(
+            engine.evaluate(stroke, context: MappingContext(
+                bundleIdentifier: "com.google.Chrome", isSecureInput: true)).ruleID,
+            "native.secure-input")
+        XCTAssertEqual(
+            engine.evaluate(stroke, context: MappingContext(
+                bundleIdentifier: "com.google.Chrome", keyboardMappingExcluded: true)).ruleID,
+            "native.application-excluded")
+        XCTAssertEqual(
+            engine.evaluate(stroke, context: MappingContext(
+                bundleIdentifier: "com.microsoft.rdc.macos")).ruleID,
+            "native.remote-desktop")
+        XCTAssertEqual(
+            engine.evaluate(stroke, context: MappingContext(
+                bundleIdentifier: "com.apple.Terminal")).ruleID,
+            "terminal.native-control")
+    }
+
     func testFreeMapsOrdinaryControlShortcutToCommand() {
         XCTAssertEqual(
             engine.evaluate(

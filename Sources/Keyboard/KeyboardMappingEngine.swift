@@ -318,6 +318,19 @@ struct KeyboardMappingEngine: KeyboardMappingEvaluating, Sendable {
             )
         }
 
+        if stroke.keyCode == MacKeyCode.h,
+           stroke.modifiers == [.control],
+           isBrowser(context),
+           let bundleIdentifier = context.bundleIdentifier,
+           let history = BrowserHistoryShortcut.replacement(for: bundleIdentifier) {
+            return replacingKey(
+                in: stroke,
+                keyCode: history.keyCode,
+                modifiers: history.modifiers,
+                ruleID: "browser.control-h-history"
+            )
+        }
+
         if stroke.modifiers == [.control]
             || stroke.modifiers == [.control, .shift] {
             var modifiers = stroke.modifiers
