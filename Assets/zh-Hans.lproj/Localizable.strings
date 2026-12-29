@@ -499,3 +499,6 @@
 "Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "在 VS Code 终端里用 Ctrl+C、Ctrl+V 复制粘贴";
 "Adds shortcut settings to VS Code and removes them when turned off." = "会在 VS Code 里添加快捷键设置，关闭后移除。";
 "Turn On" = "开启";
+
+"What’s New" = "更新内容";
+"No new features in this version." = "此版本没有新功能。";

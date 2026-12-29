@@ -499,3 +499,6 @@
 "Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "VS CodeのターミナルでCtrl+C、Ctrl+Vでコピー＆ペースト";
 "Adds shortcut settings to VS Code and removes them when turned off." = "VS Codeにショートカット設定を追加し、オフにすると削除します。";
 "Turn On" = "オンにする";
+
+"What’s New" = "新機能";
+"No new features in this version." = "このバージョンに新機能はありません。";

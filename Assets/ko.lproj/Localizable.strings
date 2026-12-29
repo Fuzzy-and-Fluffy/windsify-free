@@ -499,3 +499,6 @@
 "Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "VS Code 터미널에서 Ctrl+C, Ctrl+V로 복사 및 붙여넣기";
 "Adds shortcut settings to VS Code and removes them when turned off." = "VS Code에 단축키 설정을 추가하고, 끄면 제거합니다.";
 "Turn On" = "켜기";
+
+"What’s New" = "새로운 기능";
+"No new features in this version." = "이 버전에는 새로운 기능이 없습니다.";
