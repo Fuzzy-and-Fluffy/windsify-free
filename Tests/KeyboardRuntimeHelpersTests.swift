@@ -1,18 +1,75 @@
 import Carbon
+import os
 import XCTest
 @testable import WindsifyMac
 
 final class KeyboardRuntimeHelpersTests: XCTestCase {
+    private static let injectedKeyboardType: Int64 = 0xFACE
+
     static func factoryWithStaleFlags() -> SyntheticKeyboardEventFactory {
         var factory = SyntheticKeyboardEventFactory(sourceProvider: { _ in CGEventSource(stateID: .privateState) })
         factory.makeEvent = { source, code, down in
             let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
             // Simulate the state table at construction without posting to the session.
             event?.flags = [.maskSecondaryFn, .maskNumericPad, .maskHelp, .maskCommand, .maskAlternate,
-                            .maskShift, .maskControl, CGEventFlags(rawValue: 0x207f)]
+                            .maskShift, .maskControl, .maskAlphaShift, .maskNonCoalesced,
+                            CGEventFlags(rawValue: 0x2000_207f)]
+            // A direct Quartz construction would otherwise have the same natural flags.
+            event?.setIntegerValueField(.keyboardEventKeyboardType, value: injectedKeyboardType)
             return event
         }
         return factory
+    }
+
+    func testCachedShapeSurvivesContentionOnKeyUp() {
+        let creationLock = OSAllocatedUnfairLock<Void>()
+        let shapes = SyntheticKeyShapeSource(creationLock: creationLock)
+        let arrow: CGEventFlags = [.maskSecondaryFn, .maskNumericPad]
+        XCTAssertEqual(shapes.flags(for: MacKeyCode.leftArrow, keyDown: true), arrow)
+
+        let locked = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let finished = expectation(description: "Creation lock released")
+        DispatchQueue.global().async {
+            creationLock.withLock {
+                locked.signal()
+                XCTAssertEqual(release.wait(timeout: .now() + 2), .success)
+            }
+            finished.fulfill()
+        }
+        XCTAssertEqual(locked.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(shapes.flags(for: MacKeyCode.leftArrow, keyDown: false), arrow)
+        release.signal()
+        wait(for: [finished], timeout: 2)
+    }
+
+    func testShapeSourceRetriesOnNextUseThenThrottlesRepeatedFailures() throws {
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        let original = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: MacKeyCode.f5, keyDown: true))
+        original.flags = []
+        var attempts = 0
+        var now: TimeInterval = 10
+        var factory = SyntheticKeyboardEventFactory()
+        factory.shapeSource = SyntheticKeyShapeSource(makeSource: {
+            attempts += 1
+            return attempts < 3 ? nil : CGEventSource(stateID: .privateState)
+        }, now: { now })
+        func rewrite() -> CGEvent? {
+            factory.events(for: [KeyboardStroke(keyCode: MacKeyCode.leftArrow)],
+                           preservingAutoRepeatFrom: original)?.first
+        }
+
+        XCTAssertNil(rewrite())
+        XCTAssertEqual(attempts, 1)
+        XCTAssertNil(rewrite())
+        XCTAssertEqual(attempts, 2)
+        now += 0.5
+        for _ in 0..<100 { XCTAssertNil(rewrite()) }
+        XCTAssertEqual(attempts, 2)
+        now += 0.5
+        XCTAssertEqual(rewrite()?.flags, [.maskSecondaryFn, .maskNumericPad])
+        XCTAssertEqual(rewrite()?.flags, [.maskSecondaryFn, .maskNumericPad])
+        XCTAssertEqual(attempts, 3)
     }
 
     func testSyntheticModifiersUsePhysicalSidesAndExplicitFn() throws {
@@ -25,14 +82,44 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         XCTAssertEqual(events.first?.flags, [rightShift, .maskSecondaryFn])
     }
 
+    func testSyntheticTargetFlagsComeOnlyFromKeyAndAmbientState() throws {
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        let original = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: MacKeyCode.f5, keyDown: true))
+        let factory = Self.factoryWithStaleFlags()
+        let cases: [(Int, CGEventFlags)] = [
+            (kVK_ANSI_KeypadEnter, .maskNumericPad),
+            (kVK_ANSI_R, []),
+            (kVK_Home, .maskSecondaryFn),
+        ]
+        for (key, shape) in cases {
+            let strokes = [KeyPhase.down, .up].map {
+                KeyboardStroke(keyCode: UInt16(key), phase: $0, modifiers: [.command])
+            }
+            original.flags = [.maskSecondaryFn, CGEventFlags(rawValue: 0x2000_0000)]
+            let events = try XCTUnwrap(factory.events(for: strokes, preservingAutoRepeatFrom: original))
+            for event in events {
+                XCTAssertEqual(event.getIntegerValueField(.keyboardEventKeyboardType), Self.injectedKeyboardType, "key \(key)")
+            }
+            let expected = shape.union(.maskCommand)
+            XCTAssertEqual(events.map(\.flags), [expected, expected], "key \(key)")
+        }
+    }
+
     func testEmergencyReleasesRejectInheritedFlags() throws {
-        let releases = [MacKeyCode.leftArrow, MacKeyCode.r].map {
-            KeyboardStroke(keyCode: $0, phase: .up, modifiers: [.command])
+        let releases = [kVK_LeftArrow, kVK_ANSI_KeypadEnter, kVK_ANSI_R, kVK_Home].map {
+            KeyboardStroke(keyCode: UInt16($0), phase: .up, modifiers: [.command])
         }
         let events = try XCTUnwrap(CGEventTapController.emergencyReleaseEvents(
-            for: releases, physicalFlags: .maskControl, factory: Self.factoryWithStaleFlags()
+            for: releases, physicalFlags: [.maskControl, .maskAlphaShift], factory: Self.factoryWithStaleFlags()
         ))
-        XCTAssertEqual(events.map(\.flags), [[.maskControl, .maskSecondaryFn, .maskNumericPad], .maskControl])
+        for event in events {
+            let key = event.getIntegerValueField(.keyboardEventKeycode)
+            XCTAssertEqual(event.getIntegerValueField(.keyboardEventKeyboardType), Self.injectedKeyboardType, "key \(key)")
+        }
+        let held: CGEventFlags = [.maskControl, .maskAlphaShift]
+        XCTAssertEqual(events.map(\.flags), [
+            [held, .maskSecondaryFn, .maskNumericPad], [held, .maskNumericPad], held, [held, .maskSecondaryFn],
+        ])
     }
 
     func testSyntheticTargetShapeMatchesCleanQuartzEvents() throws {

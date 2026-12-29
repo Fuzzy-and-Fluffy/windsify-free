@@ -505,16 +505,13 @@ final class SystemSpotlightActivation {
     static func events(for strokes: [KeyboardStroke],
                        physicalFlags: CGEventFlags = CGEventTapController.heldModifiers()) -> [CGEvent]? {
         guard let source = CGEventSource(stateID: .combinedSessionState) else { return nil }
+        let factory = SyntheticKeyboardEventFactory()
         var events: [CGEvent] = []
         for stroke in strokes {
             guard stroke.phase != .flagsChanged,
-                  let event = CGEvent(keyboardEventSource: source,
-                                      virtualKey: CGKeyCode(stroke.keyCode),
-                                      keyDown: stroke.phase == .down) else { return nil }
-            event.flags = CGEventTapController.composedFlags(
-                targetShape: [], ambient: [], modifiers: stroke.modifiers)
-            event.setIntegerValueField(.eventSourceUserData,
-                                       value: CGEventTapController.syntheticEventMarker)
+                  let event = factory.replacementEvent(for: stroke, source: source, ambient: physicalFlags) else {
+                return nil
+            }
             events.append(event)
         }
         CGEventTapController.restoreModifiers(on: events.last, from: physicalFlags)

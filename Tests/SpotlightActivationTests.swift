@@ -76,6 +76,25 @@ final class SpotlightActivationTests: XCTestCase {
         XCTAssertEqual(failures, [.shortcutUnavailable])
     }
 
+    func testPublishedShortcutPreservesTargetFlagsThroughKeyUp() {
+        let cases: [(UInt16, CGEventFlags, CGEventFlags)] = [
+            (MacKeyCode.f5, [.maskCommand, .maskSecondaryFn], .maskSecondaryFn),
+            (MacKeyCode.leftArrow, [.maskCommand, .maskSecondaryFn, .maskNumericPad], [.maskSecondaryFn, .maskNumericPad]),
+        ]
+        for (key, down, up) in cases {
+            var published: [CGEvent] = []
+            let activation = SystemSpotlightActivation(
+                isTestHost: { false },
+                shortcutProvider: { SpotlightShortcutPolicy.configuredShortcut(from: self.entry(keyCode: key)) },
+                publish: { published = $0 },
+                reportFailure: { _ in XCTFail("Expected a configured shortcut") }
+            )
+            XCTAssertEqual(activation.activate(), .actionRequested)
+            XCTAssertEqual(published.map(\.type), [.keyDown, .keyUp])
+            XCTAssertEqual(published.map(\.flags), [down, up], "key \(key)")
+        }
+    }
+
     func testConfiguredShortcutBuildsMarkedPairReturningToHeldFlags() throws {
         let strokes = [KeyPhase.down, .up].map {
             KeyboardStroke(keyCode: MacKeyCode.space, phase: $0, modifiers: [.option])

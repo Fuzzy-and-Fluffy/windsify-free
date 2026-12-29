@@ -122,7 +122,150 @@ final class KarabinerConfigurationTests: XCTestCase {
                                                 withIntermediateDirectories: false)
         try Data(remapping.utf8).write(to: elsewhere.appendingPathComponent("karabiner.json"))
         try FileManager.default.createSymbolicLink(at: folder, withDestinationURL: elsewhere)
-        XCTAssertFalse(fresh(), "linked folder")
+        XCTAssertTrue(fresh(), "linked folder")
+    }
+
+    func testRelativeFolderChainTracksMappingsAndStopsAtTheLinkLimit() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.write(profile(#""simple_modifications":[\#(mapping)]"#))
+        let target = fixture.home.appendingPathComponent("dotfiles")
+        try FileManager.default.moveItem(at: fixture.folder, to: target)
+        try fixture.link("../hop0")
+        for index in 0..<15 {
+            let next = index == 14 ? "dotfiles" : "hop\(index + 1)"
+            try fixture.link(next, at: "hop\(index)")
+        }
+        let monitor = fixture.monitor { [KarabinerRemapMonitor.userServer] }
+        try fixture.install()
+        XCTAssertTrue(monitor.remaps(processNames: []))
+        try fixture.write("{}")
+        XCTAssertTrue(monitor.needsRescan)
+        XCTAssertFalse(monitor.remaps(processNames: []))
+        try fixture.write(profile(#""simple_modifications":[\#(mapping)]"#))
+        try FileManager.default.removeItem(at: fixture.folder)
+        try fixture.link("../extra")
+        try fixture.link("hop0", at: "extra")
+        XCTAssertFalse(fixture.reader().remaps())
+    }
+
+    func testUnsafeOrBrokenLinksNeverOpenOrSelectSystemMappings() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.writeSystem(profile(#""simple_modifications":[\#(mapping)]"#))
+        try FileManager.default.removeItem(at: fixture.folder)
+        try fixture.link("loop", at: "loop")
+        try fixture.link("dOcUmEnTs", at: "redirect")
+        let home = fixture.home.path
+        let protected = [
+            "Desktop", "dOcUmEnTs", "Downloads", "Library", "Library/Mobile Documents",
+            "Library/CloudStorage", "Library/Containers", "Pictures", "Photos", "Music",
+            "Movies", "Archive.photoslibrary", "Archive.musiclibrary", "Archive.imovielibrary",
+        ]
+        // Populate the fake protected locations so an absent file cannot
+        // make a missing policy check pass.
+        for name in protected + ["safe"] {
+            let folder = fixture.home.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: folder.appendingPathComponent("karabiner.json"))
+        }
+        let paths = (protected + ["Desktop/../safe", "redirect", "loop", "broken"]).map { home + "/" + $0 } + [
+            "/mnt/external", "/Network/Server", "/home/other", home + "-other",
+            "../Downloads", "../../outside"
+        ]
+        for target in paths {
+            try fixture.link(target)
+            let reader = fixture.reader(openFile: { _, _ in
+                XCTFail("Unexpected open for \(target)")
+                return -1
+            })
+            XCTAssertFalse(reader.remaps(), target)
+            XCTAssertFalse(reader.isMissing, target)
+            XCTAssertFalse(reader.needsRescan, target)
+            let monitor = fixture.monitor { [KarabinerRemapMonitor.userServer] }
+            XCTAssertFalse(monitor.remaps(processNames: []), target)
+            try FileManager.default.removeItem(at: fixture.folder)
+        }
+    }
+
+    func testLinkedConfigRootRescansWhenMissingBecomesUnsafe() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.install()
+        let json = profile(#""simple_modifications":[\#(mapping)]"#)
+        try fixture.writeSystem(json)
+        let config = fixture.home.appendingPathComponent(".config")
+        try FileManager.default.removeItem(at: config)
+        let monitor = fixture.monitor { [KarabinerRemapMonitor.userServer] }
+        XCTAssertTrue(monitor.remaps(processNames: []))
+        try fixture.link("Library", at: ".config")
+        XCTAssertTrue(monitor.needsRescan)
+        XCTAssertFalse(monitor.remaps(processNames: []))
+        try FileManager.default.removeItem(at: config)
+        try fixture.link("dotfiles", at: ".config")
+        let folder = fixture.home.appendingPathComponent("dotfiles/karabiner")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try fixture.write(json)
+        XCTAssertTrue(monitor.needsRescan)
+        XCTAssertTrue(monitor.remaps(processNames: []))
+    }
+
+    func testConfigurationSpellingFollowsVolumeCaseSensitivity() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.write(profile(#""simple_modifications":[\#(mapping)]"#))
+        let config = fixture.home.appendingPathComponent(".config")
+        let capitalized = fixture.home.appendingPathComponent(".Config")
+        XCTAssertEqual(rename(config.path, capitalized.path), 0)
+        // The same spelling must resolve through the volume's own lookup.
+        XCTAssertEqual(fixture.reader().remaps(), access(fixture.file.path, F_OK) == 0)
+    }
+
+    func testFolderReplacedAtTheSamePathCannotSupplyMappings() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.write("{}")
+        let replacement = fixture.home.appendingPathComponent("replacement")
+        try FileManager.default.createDirectory(at: replacement, withIntermediateDirectories: false)
+        let json = profile(#""simple_modifications":[\#(mapping)]"#)
+        try Data(json.utf8).write(to: replacement.appendingPathComponent("karabiner.json"))
+        let original = fixture.home.appendingPathComponent("original")
+        let reader = fixture.reader(openFile: { approved, flags in
+            XCTAssertEqual(rename(fixture.folder.path, original.path), 0)
+            XCTAssertEqual(rename(replacement.path, fixture.folder.path), 0)
+            return open(approved, flags)
+        })
+        XCTAssertFalse(reader.remaps())
+        XCTAssertTrue(fixture.reader().remaps())
+    }
+
+    func testChangedLinkAndWrongDescriptorCannotSupplyMappings() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        try fixture.write(profile(#""simple_modifications":[\#(mapping)]"#))
+        let target = fixture.home.appendingPathComponent("safe")
+        try FileManager.default.moveItem(at: fixture.folder, to: target)
+        try fixture.link("../safe")
+        let file = target.appendingPathComponent("karabiner.json").path
+        var opened = false
+        let reader = fixture.reader(openFile: { approved, flags in
+            opened = true
+            XCTAssertEqual(approved, file)
+            XCTAssertNotEqual(flags & O_NOFOLLOW_ANY, 0)
+            XCTAssertEqual(unlink(fixture.folder.path), 0)
+            XCTAssertEqual(symlink("../Desktop", fixture.folder.path), 0)
+            return open(approved, flags)
+        })
+        XCTAssertFalse(reader.remaps())
+        XCTAssertTrue(opened)
+
+        try FileManager.default.removeItem(at: fixture.folder)
+        try fixture.link("../safe")
+        let other = fixture.home.appendingPathComponent("other.json")
+        try FileManager.default.copyItem(atPath: file, toPath: other.path)
+        let wrong = fixture.reader(openFile: { _, flags in open(other.path, flags) })
+        XCTAssertFalse(wrong.remaps())
+        XCTAssertTrue(fixture.reader().remaps())
     }
 
     func testReaderNoticesChangesWithoutFlappingOnAHalfWrittenFile() throws {
@@ -346,7 +489,7 @@ final class KarabinerConfigurationTests: XCTestCase {
         let file: URL
 
         init() throws {
-            home = FileManager.default.temporaryDirectory
+            home = URL(fileURLWithPath: "/private/tmp", isDirectory: true)
                 .appendingPathComponent(UUID().uuidString)
             file = home.appendingPathComponent(".config/karabiner/karabiner.json")
             try FileManager.default.createDirectory(
@@ -357,11 +500,21 @@ final class KarabinerConfigurationTests: XCTestCase {
 
         var system: URL { home.appendingPathComponent("system") }
 
+        var folder: URL { file.deletingLastPathComponent() }
+
+        func link(_ target: String, at name: String? = nil) throws {
+            let location = name.map { home.appendingPathComponent($0) } ?? folder
+            try FileManager.default.createSymbolicLink(
+                atPath: location.path, withDestinationPath: target)
+        }
+
         func reader(
+            openFile: @escaping (String, Int32) -> Int32 = { open($0, $1) },
             now: @escaping () -> TimeInterval = { 0 }
         ) -> KarabinerConfigurationReader {
             KarabinerConfigurationReader(
-                directory: home, path: ".config/karabiner/karabiner.json", now: now)
+                directory: home, path: ".config/karabiner/karabiner.json",
+                openFile: openFile, now: now)
         }
 
         func monitor(
