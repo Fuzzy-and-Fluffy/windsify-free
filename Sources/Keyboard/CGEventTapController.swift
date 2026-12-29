@@ -34,12 +34,39 @@ struct SyntheticKeyboardEventFactory {
     typealias SourceProvider = (_ originalEvent: CGEvent) -> CGEventSource?
 
     private let sourceProvider: SourceProvider
+    var makeEvent: (CGEventSource, CGKeyCode, Bool) -> CGEvent? = {
+        CGEvent(keyboardEventSource: $0, virtualKey: $1, keyDown: $2)
+    }
 
     init(
         sourceProvider: @escaping SourceProvider =
             SyntheticKeyboardEventFactory.sourceForOriginalEvent
     ) {
         self.sourceProvider = sourceProvider
+    }
+
+    // Never post from this state table. Quartz supplies only the target key's shape.
+    private static let shapeSource = CGEventSource(stateID: .privateState)
+
+    fileprivate func replacementEvent(
+        for stroke: KeyboardStroke, source: CGEventSource, ambient: CGEventFlags
+    ) -> CGEvent? {
+        let down = stroke.phase == .down
+        guard let event = makeEvent(source, stroke.keyCode, down),
+              let shapeSource = Self.shapeSource,
+              let clean = CGEvent(keyboardEventSource: shapeSource, virtualKey: stroke.keyCode, keyDown: down)
+        else { return nil }
+
+        let keyBits: CGEventFlags = [.maskSecondaryFn, .maskNumericPad, .maskHelp]
+        let sides = CGEventFlags(rawValue: 0x207f)
+        var shape = event.flags.subtracting(keyBits.union(sides))
+        shape.formUnion(clean.flags.intersection(keyBits))
+        shape.formUnion(ambient.intersection(sides))
+        event.flags = CGEventTapController.composedFlags(
+            targetShape: shape, ambient: ambient, modifiers: stroke.modifiers
+        )
+        event.setIntegerValueField(.eventSourceUserData, value: CGEventTapController.syntheticEventMarker)
+        return event
     }
 
     func events(
@@ -55,29 +82,10 @@ struct SyntheticKeyboardEventFactory {
 
         for stroke in strokes {
             guard stroke.phase != .flagsChanged,
-                  let event = CGEvent(
-                      keyboardEventSource: source,
-                      virtualKey: CGKeyCode(stroke.keyCode),
-                      keyDown: stroke.phase == .down
-                  ) else {
+                  let event = replacementEvent(for: stroke, source: source, ambient: originalEvent.flags) else {
                 return nil
             }
 
-            event.flags = CGEventTapController.composedFlags(
-                targetShape: event.flags,
-                ambient: originalEvent.flags,
-                modifiers: stroke.modifiers
-            )
-            if stroke.keyCode == MacKeyCode.delete,
-               !stroke.modifiers.contains(.function) {
-                // A source reopened from Fn+Delete can carry SecondaryFn into
-                // the new Backspace event. Finder needs plain Command+Backspace.
-                event.flags.remove(.maskSecondaryFn)
-            }
-            event.setIntegerValueField(
-                .eventSourceUserData,
-                value: CGEventTapController.syntheticEventMarker
-            )
             event.setIntegerValueField(
                 .keyboardEventAutorepeat,
                 value: originalEvent.getIntegerValueField(
@@ -88,6 +96,19 @@ struct SyntheticKeyboardEventFactory {
         }
 
         return events
+    }
+
+    var testHostPost: (([CGEvent]) -> Void)?
+
+    func post(_ events: [CGEvent], proxy: CGEventTapProxy, physicalFlags: CGEventFlags) {
+        CGEventTapController.restoreModifiers(on: events.last, from: physicalFlags)
+        guard !InputRuntimeSafety.isTestHost else {
+            testHostPost?(events)
+            return
+        }
+        for event in events {
+            event.tapPostEvent(proxy)
+        }
     }
 
     private static func sourceForOriginalEvent(
@@ -151,7 +172,7 @@ final class CGEventTapController {
 
     /// Optional multi-event command owner. Only sees physical strokes after
     /// support capture and existing native/replacement transactions.
-    var commandHandler: ((KeyboardStroke, Bool) -> Bool)?
+    var commandHandler: ((KeyboardStroke, Bool, DispatchTime) -> Bool)?
     var commandInterrupted: (() -> Void)?
 
     /// Explicit, short-lived support preview. nil leaves normal processing
@@ -288,7 +309,8 @@ final class CGEventTapController {
         }
         nativeTransactions = NativeKeyboardTransactionStore()
         let releases = replacementTransactions.releaseAll()
-        if !InputRuntimeSafety.isTestHost, let events = Self.emergencyReleaseEvents(for: releases) {
+        if !releases.isEmpty, !InputRuntimeSafety.isTestHost,
+           let events = Self.emergencyReleaseEvents(for: releases, physicalFlags: Self.heldModifiers()) {
             for event in events {
                 event.post(tap: .cgSessionEventTap)
             }
@@ -345,6 +367,7 @@ final class CGEventTapController {
         type: CGEventType,
         event: CGEvent
     ) -> Unmanaged<CGEvent>? {
+        let receivedAt = DispatchTime.now()
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             commandInterrupted?()
             if let eventTap {
@@ -364,25 +387,18 @@ final class CGEventTapController {
             return suppress ? nil : Unmanaged.passUnretained(event)
         }
 
-        guard let stroke = Self.keyboardStroke(from: event, type: type) else {
-            return Unmanaged.passUnretained(event)
-        }
-        // Policy aliases must not collapse physical identities: a standard
-        // F4 and a Spotlight action key can be held independently. Release
-        // pairing also survives releasing Option before the action key.
-        let rawKeyCode = UInt16(clamping: event.getIntegerValueField(.keyboardEventKeycode))
-        let physicalStroke = (type == .keyDown || type == .keyUp)
-            ? KeyboardStroke(keyCode: rawKeyCode, phase: stroke.phase, modifiers: stroke.modifiers)
-            : stroke
-        let isRepeat = Self.isAutoRepeat(event, type: type)
-
-        if nativeTransactions.continues(physicalStroke, isRepeat: isRepeat) {
+        guard let (stroke, physicalKey, isRepeat) = Self.decodedKeyEvent(from: event, type: type) else {
             return Unmanaged.passUnretained(event)
         }
 
-        if isRepeat,
+        if nativeTransactions.continues(physicalKey, phase: stroke.phase, isRepeat: isRepeat) {
+            return Unmanaged.passUnretained(event)
+        }
+
+        if isRepeat, stroke.phase == .down,
            let replacements = replacementTransactions
-               .autoRepeatReplacements(for: physicalStroke) {
+               .autoRepeatReplacements(for: physicalKey) {
+            guard !replacements.isEmpty else { return nil }
             switch dispatchReplacements(
                 replacements,
                 originalEvent: event,
@@ -398,8 +414,8 @@ final class CGEventTapController {
             }
         }
 
-        if let replacements = replacementTransactions
-            .keyUpReplacements(for: physicalStroke) {
+        if stroke.phase == .up,
+           let replacements = replacementTransactions.keyUpReplacements(for: physicalKey) {
             switch dispatchReplacements(
                 replacements,
                 originalEvent: event,
@@ -408,39 +424,43 @@ final class CGEventTapController {
             ) {
             case .failed:
                 if recoverCommittedReplacement(
-                    physicalStroke: physicalStroke,
-                    releases: replacements
+                    physicalKey: physicalKey,
+                    releases: replacements, physicalFlags: event.flags, proxy: proxy
                 ) {
                     return nil
                 }
                 return Unmanaged.passUnretained(event)
             case .posted:
-                replacementTransactions.complete(physicalStroke: physicalStroke)
+                replacementTransactions.complete(physicalKey: physicalKey)
                 return nil
             case .rewroteOriginal:
-                replacementTransactions.complete(physicalStroke: physicalStroke)
+                replacementTransactions.complete(physicalKey: physicalKey)
                 return Unmanaged.passUnretained(event)
             }
         }
 
         if stroke.phase == .down,
            !isRepeat,
-           let staleReleases = replacementTransactions.keyUpReplacements(
-               for: KeyboardStroke(
-                   keyCode: physicalStroke.keyCode,
-                   phase: .up
-               )
-           ),
+           let staleReleases = replacementTransactions.keyUpReplacements(for: physicalKey),
            !recoverCommittedReplacement(
-               physicalStroke: physicalStroke,
-               releases: staleReleases
+               physicalKey: physicalKey,
+               releases: staleReleases, physicalFlags: event.flags, proxy: proxy
            ) {
             // Do not overwrite an unreleased target or pass through a new
             // physical key-down whose later key-up belongs to that target.
             return nil
         }
 
-        if commandHandler?(physicalStroke, isRepeat) == true {
+        let rawKeyCode: UInt16?
+        if case let .keyCode(keyCode) = physicalKey, stroke.phase != .flagsChanged {
+            rawKeyCode = keyCode
+        } else {
+            rawKeyCode = nil
+        }
+        let commandStroke = KeyboardStroke(
+            keyCode: rawKeyCode ?? stroke.keyCode, phase: stroke.phase, modifiers: stroke.modifiers
+        )
+        if commandHandler?(commandStroke, isRepeat, receivedAt) == true {
             _ = windowsKeyTapTracker.observe(stroke)
             return nil
         }
@@ -451,18 +471,18 @@ final class CGEventTapController {
         if type == Self.systemDefinedEventType,
            !Self.isMediaRowCloseChord(stroke) {
             _ = windowsKeyTapTracker.observe(stroke)
-            if physicalStroke.phase == .down {
-                nativeTransactions.begin(physicalStroke.keyCode)
+            if stroke.phase == .down {
+                nativeTransactions.begin(physicalKey)
             }
             return Unmanaged.passUnretained(event)
         }
 
-        if passesThroughBeforeContext(stroke, originalKeyCode: (type == .keyDown || type == .keyUp) ? rawKeyCode : nil) {
+        if passesThroughBeforeContext(stroke, originalKeyCode: rawKeyCode) {
             if UnmappedTypingFastPath.passesThrough(stroke) {
                 // Same bookkeeping as an evaluated pass-through below: a held
                 // letter stays native if Control is added before key-up.
-                if physicalStroke.phase == .down {
-                    nativeTransactions.begin(physicalStroke.keyCode)
+                if stroke.phase == .down {
+                    nativeTransactions.begin(physicalKey)
                 }
                 return Unmanaged.passUnretained(event)
             }
@@ -499,8 +519,8 @@ final class CGEventTapController {
         case .passThrough:
             // A native press keeps a native release even if a modifier is
             // added before the key is let go.
-            if physicalStroke.phase == .down {
-                nativeTransactions.begin(physicalStroke.keyCode)
+            if stroke.phase == .down {
+                nativeTransactions.begin(physicalKey)
             }
             return Unmanaged.passUnretained(event)
 
@@ -508,6 +528,9 @@ final class CGEventTapController {
             return nil
 
         case let .replace(replacements):
+            if isRepeat, stroke.phase == .down, !decision.allowsAutoRepeat {
+                return nil
+            }
             let result = dispatchReplacements(
                 replacements,
                 originalEvent: event,
@@ -519,14 +542,18 @@ final class CGEventTapController {
                 return Unmanaged.passUnretained(event)
             case .posted:
                 replacementTransactions.commit(
-                    physicalStroke: physicalStroke,
-                    replacements: replacements
+                    physicalKey: physicalKey,
+                    phase: stroke.phase,
+                    replacements: replacements,
+                    allowsAutoRepeat: decision.allowsAutoRepeat
                 )
                 return nil
             case .rewroteOriginal:
                 replacementTransactions.commit(
-                    physicalStroke: physicalStroke,
-                    replacements: replacements
+                    physicalKey: physicalKey,
+                    phase: stroke.phase,
+                    replacements: replacements,
+                    allowsAutoRepeat: decision.allowsAutoRepeat
                 )
                 return Unmanaged.passUnretained(event)
             }
@@ -633,39 +660,24 @@ final class CGEventTapController {
         ) else {
             return .failed
         }
-        post(events, proxy: proxy)
+        syntheticEventFactory.post(events, proxy: proxy, physicalFlags: originalEvent.flags)
         return .posted
     }
 
     private func recoverCommittedReplacement(
-        physicalStroke: KeyboardStroke,
-        releases: [KeyboardStroke]
+        physicalKey: PhysicalKeyboardKey,
+        releases: [KeyboardStroke], physicalFlags: CGEventFlags, proxy: CGEventTapProxy
     ) -> Bool {
         KeyboardEmergencyRelease.perform(
             strokes: releases,
-            makeEvents: Self.emergencyReleaseEvents,
-            publish: { events in
-                guard !InputRuntimeSafety.isTestHost else { return }
-                for event in events {
-                    event.post(tap: .cgSessionEventTap)
-                }
+            makeEvents: { Self.emergencyReleaseEvents(for: $0, physicalFlags: physicalFlags) },
+            publish: { [self] events in
+                syntheticEventFactory.post(events, proxy: proxy, physicalFlags: physicalFlags)
             },
             complete: { [self] in
-                replacementTransactions.complete(
-                    physicalStroke: physicalStroke
-                )
+                replacementTransactions.complete(physicalKey: physicalKey)
             }
         )
-    }
-
-    private func post(
-        _ events: [CGEvent],
-        proxy: CGEventTapProxy
-    ) {
-        guard !InputRuntimeSafety.isTestHost else { return }
-        for event in events {
-            event.tapPostEvent(proxy)
-        }
     }
 
     /// Rewrites a same-key modifier mapping on the event already owned by the
@@ -697,11 +709,15 @@ final class CGEventTapController {
             .keyboardEventKeycode,
             value: Int64(stroke.keyCode)
         )
-        event.flags = composedFlags(
-            targetShape: event.flags,
-            ambient: event.flags,
-            modifiers: stroke.modifiers
-        )
+        // Keep Command across Tab presses until Option's flagsChanged event.
+        // If modifiers came up first, don't reintroduce them on the key-up.
+        if type == .keyDown || !event.flags.intersection(shortcutModifierFlags).isEmpty {
+            event.flags = composedFlags(
+                targetShape: event.flags,
+                ambient: event.flags,
+                modifiers: stroke.modifiers
+            )
+        }
         event.setIntegerValueField(
             .eventSourceUserData,
             value: syntheticEventMarker
@@ -716,28 +732,27 @@ final class CGEventTapController {
             && (stroke.modifiers == [.option] || stroke.modifiers == [.control])
     }
 
-    /// Media events carry their repeat flag in data1 bit 0, not in the
-    /// keyboard autorepeat field.
-    static func isAutoRepeat(_ event: CGEvent, type: CGEventType) -> Bool {
-        if type == Self.systemDefinedEventType {
-            guard let appKitEvent = NSEvent(cgEvent: event),
-                  appKitEvent.subtype.rawValue == 8 else { return false }
-            return appKitEvent.data1 & 1 != 0
-        }
-        return event.getIntegerValueField(.keyboardEventAutorepeat) != 0
-    }
-
     static func keyboardStroke(
         from event: CGEvent,
         type: CGEventType
     ) -> KeyboardStroke? {
+        decodedKeyEvent(from: event, type: type)?.stroke
+    }
+
+    private static func decodedKeyEvent(
+        from event: CGEvent,
+        type: CGEventType
+    ) -> (stroke: KeyboardStroke, physicalKey: PhysicalKeyboardKey, isRepeat: Bool)? {
         if type == Self.systemDefinedEventType,
            let appKitEvent = NSEvent(cgEvent: event),
            appKitEvent.subtype.rawValue == 8 {
-            return SystemDefinedKeyDecoder.decode(
-                data1: appKitEvent.data1,
+            let data = appKitEvent.data1
+            guard let decoded = SystemDefinedKeyDecoder.decode(
+                data1: data,
                 modifiers: keyModifiers(from: event.flags)
-            )
+            ) else { return nil }
+            // NX auxiliary events carry their repeat bit in data1.
+            return (decoded.stroke, .auxiliaryKeyType(decoded.keyType), data & 1 != 0)
         }
 
         let phase: KeyPhase
@@ -779,11 +794,13 @@ final class CGEventTapController {
             modifiers.remove(.function)
         }
 
-        return KeyboardStroke(
+        let stroke = KeyboardStroke(
             keyCode: keyCode,
             phase: phase,
             modifiers: modifiers
         )
+        let isRepeat = event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        return (stroke, .keyCode(rawKeyCode), isRepeat)
     }
 
     /// External navigation keys can arrive with SecondaryFn as a key-shape
@@ -856,17 +873,15 @@ final class CGEventTapController {
         return flags
     }
 
+    private static let shortcutModifierFlags: CGEventFlags = [
+        .maskCommand, .maskControl, .maskAlternate, .maskShift,
+    ]
+
     static func composedFlags(
         targetShape: CGEventFlags,
         ambient: CGEventFlags,
         modifiers: Set<KeyModifier>
     ) -> CGEventFlags {
-        let shortcutModifierFlags: CGEventFlags = [
-            .maskCommand,
-            .maskControl,
-            .maskAlternate,
-            .maskShift,
-        ]
         let ambientFlags: CGEventFlags = [
             .maskAlphaShift,
             .maskNonCoalesced,
@@ -894,8 +909,37 @@ final class CGEventTapController {
         return flags
     }
 
+    // Quartz can keep the last event’s flags after the chord. Restore on
+    // the target key-up itself, never on a repeat or between steps of a batch.
+    // Preserve target key shape (Fn, keypad) and ambient Caps Lock.
+    static func restoreModifiers(on event: CGEvent?, from physicalFlags: CGEventFlags) {
+        guard let event, event.type == .keyUp else { return }
+        let mask = shortcutModifierFlags.union(CGEventFlags(rawValue: 0x207f)) // IOLLEvent.h left/right bits
+        event.flags = event.flags.subtracting(mask).union(physicalFlags.intersection(mask))
+    }
+
+    // In the tap we trust the incoming event's flags as the device state at
+    // that instant. Stop and asynchronous Spotlight have no triggering event.
+    // Read individual modifier keys there because the aggregate state can
+    // include our mapped down, while we never post modifier keys themselves.
+    static func heldModifiers() -> CGEventFlags {
+        guard !InputRuntimeSafety.isTestHost else { return [] }
+        var flags: CGEventFlags = []
+        let keys: [(CGKeyCode, CGEventFlags, UInt64)] = [
+            (59, .maskControl, 1), (62, .maskControl, 0x2000),
+            (56, .maskShift, 2), (60, .maskShift, 4),
+            (55, .maskCommand, 8), (54, .maskCommand, 0x10),
+            (58, .maskAlternate, 0x20), (61, .maskAlternate, 0x40),
+        ]
+        for (key, family, side) in keys where CGEventSource.keyState(.hidSystemState, key: key) {
+            flags.formUnion([family, CGEventFlags(rawValue: side)])
+        }
+        return flags
+    }
+
     static func emergencyReleaseEvents(
-        for strokes: [KeyboardStroke]
+        for strokes: [KeyboardStroke], physicalFlags: CGEventFlags,
+        factory: SyntheticKeyboardEventFactory = SyntheticKeyboardEventFactory()
     ) -> [CGEvent]? {
         guard let source = CGEventSource(
             stateID: .combinedSessionState
@@ -907,22 +951,10 @@ final class CGEventTapController {
         events.reserveCapacity(strokes.count)
         for stroke in strokes {
             guard stroke.phase == .up,
-                  let event = CGEvent(
-                      keyboardEventSource: source,
-                      virtualKey: CGKeyCode(stroke.keyCode),
-                      keyDown: false
-                  ) else {
+                  let event = factory.replacementEvent(for: stroke, source: source, ambient: []) else {
                 return nil
             }
-            event.flags = composedFlags(
-                targetShape: event.flags,
-                ambient: [],
-                modifiers: stroke.modifiers
-            )
-            event.setIntegerValueField(
-                .eventSourceUserData,
-                value: syntheticEventMarker
-            )
+            restoreModifiers(on: event, from: physicalFlags)
             events.append(event)
         }
         return events

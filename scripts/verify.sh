@@ -11,14 +11,16 @@ fi
 VERIFY_ROOT=${WINDSIFY_VERIFY_ROOT:-/private/tmp}
 mkdir -p "$VERIFY_ROOT"
 python3 "$PROJECT_DIR/scripts/check-input-test-isolation.py"
-PROJECT_GENERATION_DIR=$(mktemp -d "$VERIFY_ROOT/windsify-free-project.XXXXXX")
-DERIVED_DATA=$(mktemp -d "$VERIFY_ROOT/windsify-free-derived.XXXXXX")
-
+source "$PROJECT_DIR/scripts/build-output.sh"
+PROJECT_GENERATION_DIR=""
 cleanup() {
+  cleanup_output
   [[ ! -d "$PROJECT_GENERATION_DIR" ]] || /bin/rm -R "$PROJECT_GENERATION_DIR"
-  [[ ! -d "$DERIVED_DATA" ]] || /bin/rm -R "$DERIVED_DATA"
 }
 trap cleanup EXIT
+start_output "${WINDSIFY_VERIFY_ROOT:-$PROJECT_DIR/build}"
+PROJECT_GENERATION_DIR=$(mktemp -d "$VERIFY_ROOT/windsify-free-project.XXXXXX")
+DERIVED_DATA=$("$PROJECT_DIR/scripts/xcode.sh" free --derived-data)
 
 xcodegen generate \
   --quiet \
@@ -27,12 +29,11 @@ xcodegen generate \
   --project-root "$PROJECT_DIR"
 ln -s "$PROJECT_DIR/FreeApp" "$PROJECT_GENERATION_DIR/FreeApp"
 
-xcodebuild \
+"$PROJECT_DIR/scripts/xcode.sh" free \
   -project "$PROJECT_GENERATION_DIR/WindsifyFree.xcodeproj" \
   -scheme WindsifyFree \
   -configuration Debug \
   -destination 'platform=macOS' \
-  -derivedDataPath "$DERIVED_DATA" \
   CODE_SIGNING_ALLOWED=NO \
   build-for-testing
 

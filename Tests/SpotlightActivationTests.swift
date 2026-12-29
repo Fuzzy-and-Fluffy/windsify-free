@@ -76,16 +76,16 @@ final class SpotlightActivationTests: XCTestCase {
         XCTAssertEqual(failures, [.shortcutUnavailable])
     }
 
-    func testConfiguredShortcutBuildsOnlyMarkedDownUpWithExactFlags() throws {
+    func testConfiguredShortcutBuildsMarkedPairReturningToHeldFlags() throws {
         let strokes = [KeyPhase.down, .up].map {
             KeyboardStroke(keyCode: MacKeyCode.space, phase: $0, modifiers: [.option])
         }
-        let events = try XCTUnwrap(SystemSpotlightActivation.events(for: strokes))
+        let events = try XCTUnwrap(SystemSpotlightActivation.events(for: strokes, physicalFlags: .maskShift))
         XCTAssertEqual(events.count, 2)
         XCTAssertEqual(events.map(\.type), [.keyDown, .keyUp])
         for event in events {
             XCTAssertEqual(event.getIntegerValueField(.keyboardEventKeycode), Int64(MacKeyCode.space))
-            XCTAssertEqual(event.flags, .maskAlternate)
+            XCTAssertEqual(event.flags, event.type == .keyDown ? .maskAlternate : .maskShift)
             XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData),
                            CGEventTapController.syntheticEventMarker)
         }

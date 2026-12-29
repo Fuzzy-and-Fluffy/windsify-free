@@ -3,6 +3,199 @@ import XCTest
 @testable import WindsifyMac
 
 final class KeyboardRuntimeHelpersTests: XCTestCase {
+    static func factoryWithStaleFlags() -> SyntheticKeyboardEventFactory {
+        var factory = SyntheticKeyboardEventFactory(sourceProvider: { _ in CGEventSource(stateID: .privateState) })
+        factory.makeEvent = { source, code, down in
+            let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
+            // Simulate the state table at construction without posting to the session.
+            event?.flags = [.maskSecondaryFn, .maskNumericPad, .maskHelp, .maskCommand, .maskAlternate,
+                            .maskShift, .maskControl, CGEventFlags(rawValue: 0x207f)]
+            return event
+        }
+        return factory
+    }
+
+    func testSyntheticModifiersUsePhysicalSidesAndExplicitFn() throws {
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        let original = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: MacKeyCode.a, keyDown: true))
+        let rightShift = CGEventFlags(rawValue: 0x20004)
+        original.flags = [rightShift, .maskSecondaryFn]
+        let stroke = KeyboardStroke(keyCode: MacKeyCode.r, modifiers: [.shift, .function])
+        let events = try XCTUnwrap(Self.factoryWithStaleFlags().events(for: [stroke], preservingAutoRepeatFrom: original))
+        XCTAssertEqual(events.first?.flags, [rightShift, .maskSecondaryFn])
+    }
+
+    func testEmergencyReleasesRejectInheritedFlags() throws {
+        let releases = [MacKeyCode.leftArrow, MacKeyCode.r].map {
+            KeyboardStroke(keyCode: $0, phase: .up, modifiers: [.command])
+        }
+        let events = try XCTUnwrap(CGEventTapController.emergencyReleaseEvents(
+            for: releases, physicalFlags: .maskControl, factory: Self.factoryWithStaleFlags()
+        ))
+        XCTAssertEqual(events.map(\.flags), [[.maskControl, .maskSecondaryFn, .maskNumericPad], .maskControl])
+    }
+
+    func testSyntheticTargetShapeMatchesCleanQuartzEvents() throws {
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        let original = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: MacKeyCode.a, keyDown: true))
+        original.flags = [.maskAlphaShift, .maskNonCoalesced]
+        let factory = Self.factoryWithStaleFlags()
+        let keys = [
+            kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow, kVK_Home, kVK_End,
+            kVK_PageUp, kVK_PageDown, kVK_ForwardDelete, kVK_Help, kVK_Delete, kVK_Return,
+            kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+            kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
+        ]
+        let shape: CGEventFlags = [.maskSecondaryFn, .maskNumericPad, .maskHelp]
+        for key in keys {
+            for phase in [KeyPhase.down, .up] {
+                let stroke = KeyboardStroke(keyCode: UInt16(key), phase: phase, modifiers: [.command])
+                let clean = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: stroke.keyCode,
+                                                  keyDown: phase == .down))
+                let event = try XCTUnwrap(factory.events(for: [stroke], preservingAutoRepeatFrom: original)?.first)
+                XCTAssertEqual(event.flags, clean.flags.intersection(shape).union([original.flags, .maskCommand]),
+                               "key \(key), \(phase)")
+            }
+        }
+    }
+
+    func testBareShortcutsRestorePhysicalModifiersInFree() throws {
+        try Self.assertBareShortcutReleases(engine: KeyboardMappingEngine())
+    }
+
+    // The original key must be suppressed. Inspect exactly what the tap
+    // would post, including a simulated modifier transition during the press.
+    static func assertBareShortcutReleases(
+        engine: any KeyboardMappingEvaluating,
+        extra: [(MappingContext, UInt16, UInt16, CGEventFlags)] = []
+    ) throws {
+        let text = MappingContext(isTextInput: true)
+        let cases = extra + [
+            (text, MacKeyCode.home, MacKeyCode.leftArrow, CGEventFlags.maskCommand),
+            (text, MacKeyCode.end, MacKeyCode.rightArrow, CGEventFlags.maskCommand),
+        ]
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        let shortcutBits = CGEventFlags(rawValue: 0x1e207f)
+        for (app, input, target, chord) in cases {
+            for held: CGEventFlags in [[], CGEventFlags(rawValue: 0x20004)] { // none or right Shift
+                let label = "key \(input) → \(target), held \(held.rawValue)"
+                var context = app
+                var posted: [CGEvent] = []
+                var factory = factoryWithStaleFlags()
+                factory.testHostPost = { posted.append(contentsOf: $0) }
+                let tap = CGEventTapController(engine: engine, contextProvider: { context },
+                                               syntheticEventFactory: factory)
+                func send(_ type: CGEventType, flags: CGEventFlags, repeating: Bool = false) throws {
+                    let event = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: input,
+                                                      keyDown: type == .keyDown))
+                    event.flags = flags
+                    event.setIntegerValueField(.keyboardEventAutorepeat, value: repeating ? 1 : 0)
+                    XCTAssertNil(tap.handleEvent(proxy: proxy, type: type, event: event), label)
+                }
+
+                try send(.keyDown, flags: [])
+                context = MappingContext(isSecureInput: true)
+                try send(.keyDown, flags: [], repeating: true)
+                if !held.isEmpty {
+                    let shift = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: MacKeyCode.rightShift,
+                                                      keyDown: true))
+                    shift.flags = held
+                    XCTAssertTrue(tap.handleEvent(proxy: proxy, type: .flagsChanged, event: shift)?
+                        .takeUnretainedValue() === shift, label)
+                }
+                try send(.keyUp, flags: held)
+
+                let repeats = input != MacKeyCode.f11 && input != MacKeyCode.f12
+                XCTAssertEqual(posted.map(\.type), repeats ? [.keyDown, .keyDown, .keyUp] : [.keyDown, .keyUp], label)
+                XCTAssertEqual(posted.map { $0.getIntegerValueField(.keyboardEventAutorepeat) },
+                               repeats ? [0, 1, 0] : [0, 0], label)
+                for outgoing in posted {
+                    XCTAssertEqual(outgoing.getIntegerValueField(.keyboardEventKeycode), Int64(target), label)
+                    XCTAssertEqual(outgoing.getIntegerValueField(.eventSourceUserData),
+                                   CGEventTapController.syntheticEventMarker, label)
+                }
+                for down in posted.dropLast() {
+                    XCTAssertEqual(down.flags.intersection(shortcutBits), chord, label)
+                }
+                let up = try XCTUnwrap(posted.last)
+                XCTAssertEqual(up.flags.intersection(shortcutBits), held, label)
+                if input == MacKeyCode.home || input == MacKeyCode.end {
+                    for event in posted {
+                        let modifiers = event.type == .keyUp ? held : chord
+                        XCTAssertEqual(event.flags, [modifiers, .maskSecondaryFn, .maskNumericPad], label)
+                    }
+                }
+            }
+        }
+    }
+
+    func testOptionTabCyclesUntilOptionRelease() throws {
+        try Self.assertTabCycle(engine: KeyboardMappingEngine(), reverse: false)
+    }
+
+    func testOptionShiftTabCyclesUntilOptionRelease() throws {
+        try Self.assertTabCycle(engine: KeyboardMappingEngine(), reverse: true)
+    }
+
+    static func assertTabCycle(engine: any KeyboardMappingEvaluating, reverse: Bool) throws {
+        let option: UInt16 = 58
+        let shift: CGEventFlags = reverse ? CGEventFlags(rawValue: 0x20004) : []
+        let leftOption = CGEventFlags(rawValue: 0x80020)
+        let held = leftOption.union(shift)
+        let mapped = CGEventFlags.maskCommand.union(shift)
+        var events: [Step] = [(option, .flagsChanged, leftOption, leftOption)]
+        if reverse { events.append((MacKeyCode.rightShift, .flagsChanged, held, held)) }
+        for _ in 0..<3 {
+            events.append((MacKeyCode.tab, .keyDown, held, mapped))
+            events.append((MacKeyCode.tab, .keyUp, held, mapped))
+        }
+        events.append((option, .flagsChanged, shift, shift))
+        if reverse { events.append((MacKeyCode.rightShift, .flagsChanged, [], [])) }
+        try assertRewrites(engine, events)
+    }
+
+    func testControlReleasedBeforeCDoesNotReintroduceCommand() throws {
+        let control: UInt16 = 59
+        try Self.assertRewrites(KeyboardMappingEngine(), [
+            (control, .flagsChanged, .maskControl, .maskControl),
+            (MacKeyCode.c, .keyDown, .maskControl, .maskCommand),
+            (control, .flagsChanged, [], []),
+            (MacKeyCode.c, .keyUp, [], []),
+        ])
+    }
+
+    func testUnrelatedShiftReleaseClearsMappedCommand() throws {
+        let control: UInt16 = 59
+        let shift = CGEventFlags(rawValue: 0x20004)
+        try Self.assertRewrites(KeyboardMappingEngine(), [
+            (control, .flagsChanged, .maskControl, .maskControl),
+            (MacKeyCode.c, .keyDown, .maskControl, .maskCommand),
+            (MacKeyCode.rightShift, .flagsChanged, [.maskControl, shift], [.maskControl, shift]),
+            (control, .flagsChanged, shift, shift),
+            (MacKeyCode.c, .keyUp, shift, .maskCommand),
+            (MacKeyCode.rightShift, .flagsChanged, [], []),
+        ])
+    }
+
+    private typealias Step = (UInt16, CGEventType, CGEventFlags, CGEventFlags)
+
+    private static func assertRewrites(_ engine: any KeyboardMappingEvaluating, _ events: [Step]) throws {
+        let controller = CGEventTapController(engine: engine, contextProvider: { MappingContext(isTextInput: true) })
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let source = try XCTUnwrap(CGEventSource(stateID: .privateState))
+        for (index, step) in events.enumerated() {
+            let (key, type, input, expected) = step
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: type == .keyDown))
+            event.type = type
+            event.flags = input
+            let output = try XCTUnwrap(controller.handleEvent(proxy: proxy, type: type, event: event))
+                .takeUnretainedValue()
+            XCTAssertTrue(output === event)
+            XCTAssertEqual(output.flags, expected, "step \(index), key \(key), type \(type)")
+        }
+    }
+
     func testShiftSelectionFastPathNeverQueriesAccessibilityContext() {
         var contextQueryCount = 0
         let controller = CGEventTapController(
@@ -600,12 +793,10 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
 
     func testReplacementTransactionUsesCommittedKeyUpMapping() {
         var transactions = KeyboardReplacementTransactionStore()
-        let physicalDown = KeyboardStroke(
-            keyCode: MacKeyCode.leftArrow,
-            modifiers: [.control, .shift]
-        )
+        let physicalKey = PhysicalKeyboardKey.keyCode(MacKeyCode.leftArrow)
         transactions.commit(
-            physicalStroke: physicalDown,
+            physicalKey: physicalKey,
+            phase: .down,
             replacements: [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -615,7 +806,7 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            transactions.autoRepeatReplacements(for: physicalDown),
+            transactions.autoRepeatReplacements(for: physicalKey),
             [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -624,12 +815,7 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
             ]
         )
         XCTAssertEqual(
-            transactions.keyUpReplacements(
-                for: KeyboardStroke(
-                    keyCode: MacKeyCode.leftArrow,
-                    phase: .up
-                )
-            ),
+            transactions.keyUpReplacements(for: physicalKey),
             [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -639,52 +825,33 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
             ]
         )
         XCTAssertNotNil(
-            transactions.keyUpReplacements(
-                for: KeyboardStroke(
-                    keyCode: MacKeyCode.leftArrow,
-                    phase: .up
-                )
-            )
+            transactions.keyUpReplacements(for: physicalKey)
         )
-        transactions.complete(
-            physicalStroke: KeyboardStroke(
-                keyCode: MacKeyCode.leftArrow,
-                phase: .up
-            )
-        )
+        transactions.complete(physicalKey: physicalKey)
         XCTAssertNil(
-            transactions.keyUpReplacements(
-                for: KeyboardStroke(
-                    keyCode: MacKeyCode.leftArrow,
-                    phase: .up
-                )
-            )
+            transactions.keyUpReplacements(for: physicalKey)
         )
     }
 
     func testChangedKeyHomeTransactionKeepsDownRepeatAndUpMapping() {
         var transactions = KeyboardReplacementTransactionStore()
-        let physicalDown = KeyboardStroke(keyCode: MacKeyCode.home)
+        let physicalKey = PhysicalKeyboardKey.keyCode(MacKeyCode.home)
         let replacementDown = KeyboardStroke(
             keyCode: MacKeyCode.leftArrow,
             modifiers: [.command]
         )
         transactions.commit(
-            physicalStroke: physicalDown,
+            physicalKey: physicalKey,
+            phase: .down,
             replacements: [replacementDown]
         )
 
         XCTAssertEqual(
-            transactions.autoRepeatReplacements(for: physicalDown),
+            transactions.autoRepeatReplacements(for: physicalKey),
             [replacementDown]
         )
-        let physicalUp = KeyboardStroke(
-            keyCode: MacKeyCode.home,
-            phase: .up,
-            modifiers: [.shift]
-        )
         XCTAssertEqual(
-            transactions.keyUpReplacements(for: physicalUp),
+            transactions.keyUpReplacements(for: physicalKey),
             [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -693,15 +860,16 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 ),
             ]
         )
-        transactions.complete(physicalStroke: physicalUp)
-        XCTAssertNil(transactions.keyUpReplacements(for: physicalUp))
+        transactions.complete(physicalKey: physicalKey)
+        XCTAssertNil(transactions.keyUpReplacements(for: physicalKey))
     }
 
     func testReplacementTransactionsReleaseTargetsBeforeStop() {
         var transactions = KeyboardReplacementTransactionStore()
-        let physicalDown = KeyboardStroke(keyCode: MacKeyCode.home)
+        let physicalKey = PhysicalKeyboardKey.keyCode(MacKeyCode.home)
         transactions.commit(
-            physicalStroke: physicalDown,
+            physicalKey: physicalKey,
+            phase: .down,
             replacements: [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -723,19 +891,14 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
             ]
         )
         XCTAssertNil(
-            transactions.autoRepeatReplacements(for: physicalDown)
+            transactions.autoRepeatReplacements(for: physicalKey)
         )
         XCTAssertNil(
-            transactions.keyUpReplacements(
-                for: KeyboardStroke(
-                    keyCode: MacKeyCode.home,
-                    phase: .up
-                )
-            )
+            transactions.keyUpReplacements(for: physicalKey)
         )
 
         let events = CGEventTapController.emergencyReleaseEvents(
-            for: releases
+            for: releases, physicalFlags: CGEventFlags(rawValue: 0x42000)
         )
         XCTAssertEqual(events?.count, 1)
         guard let event = events?.first else {
@@ -746,8 +909,9 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 from: event,
                 type: .keyUp
             ),
-            releases[0]
+            KeyboardStroke(keyCode: MacKeyCode.leftArrow, phase: .up, modifiers: [.control])
         )
+        XCTAssertEqual(event.flags.rawValue & 0x207f, 0x2000)
         XCTAssertEqual(
             event.getIntegerValueField(.eventSourceStateID),
             Int64(CGEventSourceStateID.combinedSessionState.rawValue)
@@ -760,9 +924,10 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
 
     func testEmergencyReleaseCompletesOnlyAfterAFullBatchPublishes() {
         var transactions = KeyboardReplacementTransactionStore()
-        let physicalDown = KeyboardStroke(keyCode: MacKeyCode.home)
+        let physicalKey = PhysicalKeyboardKey.keyCode(MacKeyCode.home)
         transactions.commit(
-            physicalStroke: physicalDown,
+            physicalKey: physicalKey,
+            phase: .down,
             replacements: [
                 KeyboardStroke(
                     keyCode: MacKeyCode.leftArrow,
@@ -774,11 +939,7 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 ),
             ]
         )
-        let physicalUp = KeyboardStroke(
-            keyCode: MacKeyCode.home,
-            phase: .up
-        )
-        let releases = transactions.keyUpReplacements(for: physicalUp)!
+        let releases = transactions.keyUpReplacements(for: physicalKey)!
         var published: [Int] = []
 
         XCTAssertFalse(
@@ -787,12 +948,12 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 makeEvents: { _ in [1] },
                 publish: { published = $0 },
                 complete: {
-                    transactions.complete(physicalStroke: physicalUp)
+                    transactions.complete(physicalKey: physicalKey)
                 }
             )
         )
         XCTAssertTrue(published.isEmpty)
-        XCTAssertNotNil(transactions.keyUpReplacements(for: physicalUp))
+        XCTAssertNotNil(transactions.keyUpReplacements(for: physicalKey))
 
         XCTAssertTrue(
             KeyboardEmergencyRelease.perform(
@@ -800,12 +961,12 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 makeEvents: { _ in [1, 2] },
                 publish: { published = $0 },
                 complete: {
-                    transactions.complete(physicalStroke: physicalUp)
+                    transactions.complete(physicalKey: physicalKey)
                 }
             )
         )
         XCTAssertEqual(published, [1, 2])
-        XCTAssertNil(transactions.keyUpReplacements(for: physicalUp))
+        XCTAssertNil(transactions.keyUpReplacements(for: physicalKey))
     }
 
     func testComposedFlagsRetainIntentionalFunctionModifier() {
@@ -1215,7 +1376,7 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 SystemDefinedKeyDecoder.decode(
                     data1: downData,
                     modifiers: [.option]
-                ),
+                )?.stroke,
                 KeyboardStroke(
                     keyCode: keyCode,
                     modifiers: [.option]
@@ -1227,7 +1388,7 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 SystemDefinedKeyDecoder.decode(
                     data1: upData,
                     modifiers: []
-                ),
+                )?.stroke,
                 KeyboardStroke(
                     keyCode: keyCode,
                     phase: .up
@@ -1413,6 +1574,9 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         for (keyType, flags, app, label): (Int32, NSEvent.ModifierFlags, String, String) in [
             (NX_KEYTYPE_BRIGHTNESS_UP, [], "com.apple.finder", "Finder Brightness Up"),
             (NX_KEYTYPE_ILLUMINATION_DOWN, [], "com.google.Chrome", "browser backlight Down"),
+            (32, [], "com.google.Chrome", "browser Mission Control"),
+            (NX_KEYTYPE_SOUND_DOWN, [], "com.google.Chrome", "browser Volume Down"),
+            (NX_KEYTYPE_SOUND_UP, [], "com.google.Chrome", "browser Volume Up"),
             (NX_KEYTYPE_SOUND_UP, [.control], "com.apple.TextEdit", "Ctrl+Volume Up"),
             (NX_KEYTYPE_MUTE, [.control], "com.google.Chrome", "Ctrl+Mute"),
             (NX_KEYTYPE_LAUNCH_PANEL, [.shift], "com.apple.TextEdit", "Shift+Launchpad"),
@@ -1555,11 +1719,15 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
     // A media key pressed while Win is held cancels the Win tap: releasing
     // Win must not open search. A bare Win tap is the positive control.
     func testMediaKeyWhileWinHeldDoesNotOpenSearch() throws {
+        let searchOpened = expectation(description: "bare Win tap opens search")
         var opened: [String] = []
         let controller = CGEventTapController(
             engine: KeyboardMappingEngine(),
             contextProvider: { MappingContext(bundleIdentifier: "com.apple.TextEdit") },
-            applicationOpener: { opened.append($0) }
+            applicationOpener: {
+                opened.append($0)
+                if opened.count == 1 { searchOpened.fulfill() }
+            }
         )
         let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
         let systemDefined = try XCTUnwrap(CGEventType(rawValue: 14))
@@ -1582,11 +1750,10 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
                 _ = controller.handleEvent(proxy: proxy, type: type, event: event)
             }
         }
-        func drainMainQueue() { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
 
         send(try win(down: true), .flagsChanged)
         send(try win(down: false), .flagsChanged)
-        drainMainQueue()
+        wait(for: [searchOpened], timeout: 5)
         XCTAssertEqual(opened, ["com.apple.Spotlight"], "bare Win tap opens search")
 
         send(try win(down: true), .flagsChanged)
@@ -1596,12 +1763,61 @@ final class KeyboardRuntimeHelpersTests: XCTestCase {
         }, "Volume Up stays native while Win is held")
         send(try volumeUp(0xB), systemDefined)
         send(try win(down: false), .flagsChanged)
-        drainMainQueue()
+        // Any erroneous open was enqueued on main by the Win release above.
+        let drained = expectation(description: "Win release callbacks finished")
+        DispatchQueue.main.async { drained.fulfill() }
+        wait(for: [drained], timeout: 5)
         XCTAssertEqual(opened, ["com.apple.Spotlight"], "Win+Volume Up does not open search")
     }
 
     func testMediaKeyTransactionsInFreePolicy() throws {
         try Self.assertMediaKeyTransactions(engine: KeyboardMappingEngine())
+    }
+
+    func testMediaAndFunctionKeyTransactionsStayIndependent() throws {
+        let controller = CGEventTapController(
+            engine: KeyboardMappingEngine(),
+            contextProvider: { MappingContext(bundleIdentifier: "com.apple.TextEdit") }
+        )
+        let proxy = try XCTUnwrap(OpaquePointer(bitPattern: 1))
+        let systemDefined = try XCTUnwrap(CGEventType(rawValue: 14))
+
+        func sendFunctionKey(down: Bool) throws {
+            let event = try XCTUnwrap(CGEvent(
+                keyboardEventSource: CGEventSource(stateID: .privateState),
+                virtualKey: MacKeyCode.f4, keyDown: down
+            ))
+            event.flags = down ? .maskControl : []
+            let type: CGEventType = down ? .keyDown : .keyUp
+            let result = controller.handleEvent(proxy: proxy, type: type, event: event)?
+                .takeUnretainedValue()
+            // Ctrl+F4 maps to Cmd+W. Its release must follow the held
+            // replacement even though Control has already been released.
+            XCTAssertNil(result, down ? "F4 down uses replacement" : "F4 up uses replacement")
+        }
+
+        func sendMediaKey(state: Int) throws {
+            let event = try XCTUnwrap(NSEvent.otherEvent(
+                with: .systemDefined, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
+                data1: (Int(NX_KEYTYPE_LAUNCH_PANEL) << 16) | (state << 8), data2: -1
+            )?.cgEvent)
+            XCTAssertTrue(controller.handleEvent(proxy: proxy, type: systemDefined, event: event)?
+                .takeUnretainedValue() === event, "Launchpad stays native")
+        }
+
+        try sendFunctionKey(down: true)
+        try sendFunctionKey(down: false)
+
+        try sendFunctionKey(down: true)
+        try sendMediaKey(state: 0xA)
+        try sendMediaKey(state: 0xB)
+        try sendFunctionKey(down: false)
+
+        try sendMediaKey(state: 0xA)
+        try sendFunctionKey(down: true)
+        try sendFunctionKey(down: false)
+        try sendMediaKey(state: 0xB)
     }
 
     func testUnmappedMediaKeysKeepNativeEventInFreePolicy() throws {

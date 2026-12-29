@@ -26,7 +26,10 @@
 "Bottom half" = "下半分";
 "Bottom-left quarter" = "左下1/4";
 "Bottom-right quarter" = "右下1/4";
+"Browser F3" = "ブラウザのF3";
 "Browser F5 / Shift+F5" = "ブラウザのF5 / Shift+F5";
+"Browser F11" = "ブラウザのF11";
+"Browser F12" = "ブラウザのF12";
 "Browser Ctrl+H" = "ブラウザのCtrl+H";
 "History" = "履歴";
 "History in browsers; ⌘H elsewhere" = "ブラウザでは履歴、その他は⌘H";
@@ -175,6 +178,9 @@
 "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping." = "チェックは読み取り専用です。Windsify Macがほかのアプリやシステムの割り当てを無効化したりアンインストールしたりすることはありません。";
 "Redo" = "やり直す";
 "Refresh / Hard refresh" = "再読み込み / 強制再読み込み";
+"Find next" = "次を検索";
+"Toggle full screen" = "フルスクリーンを切り替え";
+"Open developer tools" = "開発者ツールを開く";
 "Refresh Status" = "状態を更新";
 "Refresh compatibility status" = "互換性の状態を更新";
 "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged." = "リモートデスクトップアプリには、Ctrl、Win、Altのショートカットがそのまま送られます。";
