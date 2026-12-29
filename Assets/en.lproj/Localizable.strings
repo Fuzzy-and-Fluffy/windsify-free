@@ -26,7 +26,10 @@
 "Bottom half" = "Bottom half";
 "Bottom-left quarter" = "Bottom-left quarter";
 "Bottom-right quarter" = "Bottom-right quarter";
+"Browser F3" = "Browser F3";
 "Browser F5 / Shift+F5" = "Browser F5 / Shift+F5";
+"Browser F11" = "Browser F11";
+"Browser F12" = "Browser F12";
 "Browser Ctrl+H" = "Browser Ctrl+H";
 "History" = "History";
 "History in browsers; ⌘H elsewhere" = "History in browsers; ⌘H elsewhere";
@@ -175,6 +178,9 @@
 "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping." = "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping.";
 "Redo" = "Redo";
 "Refresh / Hard refresh" = "Refresh / Hard refresh";
+"Find next" = "Find next";
+"Toggle full screen" = "Toggle full screen";
+"Open developer tools" = "Open developer tools";
 "Refresh Status" = "Refresh Status";
 "Refresh compatibility status" = "Refresh compatibility status";
 "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged." = "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged.";

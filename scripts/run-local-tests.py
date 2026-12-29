@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import plistlib
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -143,17 +144,21 @@ def run(products, expected_id):
         succeeded = False
         try:
             status = subprocess.run([
-                "xcodebuild", "test-without-building", "-xctestrun", str(manifest),
+                str(Path(__file__).resolve().with_name("xcode.sh")),
+                "test-free" if expected_id == "app.windsify.mac.free.debug" else "test-pro",
+                "test-without-building", "-xctestrun", str(manifest),
                 "-destination", "platform=macOS", "-resultBundlePath", str(result),
                 "CODE_SIGNING_ALLOWED=NO",
-            ], cwd=runtime_parent, check=False).returncode
+            ], cwd=runtime_parent, env=dict(os.environ, WINDSIFY_BUILD_ROOT=str(runtime)),
+                check=False).returncode
             if status == 0:
                 check_results(result)
                 succeeded = True
             return status
         finally:
             if not succeeded and result.exists():
-                evidence = products.parents[2] / "windsify-test-results" / (str(uuid.uuid4()) + ".xcresult")
+                parent = Path(os.environ.get("WINDSIFY_VERIFY_ROOT") or "/private/tmp")
+                evidence = parent / "windsify-test-results" / (str(uuid.uuid4()) + ".xcresult")
                 evidence.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copytree(result, evidence, symlinks=True)
                 print(f"Preserved incomplete/failed XCTest results: {evidence}", flush=True)
@@ -164,6 +169,9 @@ def run(products, expected_id):
 
 
 if __name__ == "__main__":
+    # Unwind the staging context and preserve any partial result on shutdown.
+    for sig in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sig, lambda number, frame: sys.exit(128 + number))
     try:
         if len(sys.argv) != 3:
             raise ValueError("Usage: run-local-tests.py PRODUCTS EXPECTED_DEBUG_BUNDLE_ID")

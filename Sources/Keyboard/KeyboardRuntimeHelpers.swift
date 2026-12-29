@@ -2,20 +2,26 @@ import AppKit
 import Carbon
 import Foundation
 
+/// The event's original key, independent of aliases used by shortcut policy.
+enum PhysicalKeyboardKey: Hashable {
+    case keyCode(UInt16)
+    case auxiliaryKeyType(Int)
+}
+
 /// A native key-down must not acquire a different mapping on repeat/key-up
 /// after the user moves focus into another pane or changes a preference.
 struct NativeKeyboardTransactionStore {
-    private var pressed: Set<UInt16> = []
+    private var pressed: Set<PhysicalKeyboardKey> = []
 
-    mutating func begin(_ keyCode: UInt16) { pressed.insert(keyCode) }
+    mutating func begin(_ key: PhysicalKeyboardKey) { pressed.insert(key) }
 
-    mutating func continues(_ stroke: KeyboardStroke, isRepeat: Bool) -> Bool {
-        if stroke.phase == .down && !isRepeat {
-            pressed.remove(stroke.keyCode)
+    mutating func continues(_ key: PhysicalKeyboardKey, phase: KeyPhase, isRepeat: Bool) -> Bool {
+        if phase == .down && !isRepeat {
+            pressed.remove(key)
             return false
         }
-        guard stroke.phase != .flagsChanged, pressed.contains(stroke.keyCode) else { return false }
-        if stroke.phase == .up { pressed.remove(stroke.keyCode) }
+        guard phase != .flagsChanged, pressed.contains(key) else { return false }
+        if phase == .up { pressed.remove(key) }
         return true
     }
 }
@@ -264,25 +270,31 @@ struct WindowsKeyTapTracker {
 /// prevents a focus, secure-input, or modifier change between the two events
 /// from producing a different policy decision and an unmatched synthetic key.
 struct KeyboardReplacementTransactionStore {
-    private var replacementsByPhysicalKey: [UInt16: [KeyboardStroke]] = [:]
+    private struct Transaction {
+        let replacements: [KeyboardStroke]
+        let allowsAutoRepeat: Bool
+    }
+
+    private var replacementsByPhysicalKey: [PhysicalKeyboardKey: Transaction] = [:]
 
     mutating func commit(
-        physicalStroke: KeyboardStroke,
-        replacements: [KeyboardStroke]
+        physicalKey: PhysicalKeyboardKey,
+        phase: KeyPhase,
+        replacements: [KeyboardStroke],
+        allowsAutoRepeat: Bool = true
     ) {
-        guard physicalStroke.phase == .down else {
+        guard phase == .down else {
             return
         }
-        replacementsByPhysicalKey[physicalStroke.keyCode] = replacements
+        replacementsByPhysicalKey[physicalKey] = Transaction(
+            replacements: replacements, allowsAutoRepeat: allowsAutoRepeat
+        )
     }
 
     func keyUpReplacements(
-        for physicalStroke: KeyboardStroke
+        for physicalKey: PhysicalKeyboardKey
     ) -> [KeyboardStroke]? {
-        guard physicalStroke.phase == .up,
-              let replacements = replacementsByPhysicalKey[
-                  physicalStroke.keyCode
-              ] else {
+        guard let replacements = replacementsByPhysicalKey[physicalKey]?.replacements else {
             return nil
         }
         return replacements.map {
@@ -294,24 +306,19 @@ struct KeyboardReplacementTransactionStore {
         }
     }
 
-    mutating func complete(
-        physicalStroke: KeyboardStroke
-    ) {
-        replacementsByPhysicalKey.removeValue(
-            forKey: physicalStroke.keyCode
-        )
+    mutating func complete(physicalKey: PhysicalKeyboardKey) {
+        replacementsByPhysicalKey.removeValue(forKey: physicalKey)
     }
 
+    /// An empty sequence consumes a repeat while keeping the release paired.
     func autoRepeatReplacements(
-        for physicalStroke: KeyboardStroke
+        for physicalKey: PhysicalKeyboardKey
     ) -> [KeyboardStroke]? {
-        guard physicalStroke.phase == .down,
-              let replacements = replacementsByPhysicalKey[
-                  physicalStroke.keyCode
-              ] else {
+        guard let transaction = replacementsByPhysicalKey[physicalKey] else {
             return nil
         }
-        return replacements.map {
+        guard transaction.allowsAutoRepeat else { return [] }
+        return transaction.replacements.map {
             KeyboardStroke(
                 keyCode: $0.keyCode,
                 phase: .down,
@@ -321,9 +328,8 @@ struct KeyboardReplacementTransactionStore {
     }
 
     mutating func releaseAll() -> [KeyboardStroke] {
-        let releases = replacementsByPhysicalKey.values.flatMap {
-            replacements in
-            replacements.map {
+        let releases = replacementsByPhysicalKey.values.flatMap { transaction in
+            transaction.replacements.map {
                 KeyboardStroke(
                     keyCode: $0.keyCode,
                     phase: .up,
@@ -406,7 +412,7 @@ enum SystemDefinedKeyDecoder {
     static func decode(
         data1: Int,
         modifiers: Set<KeyModifier>
-    ) -> KeyboardStroke? {
+    ) -> (stroke: KeyboardStroke, keyType: Int)? {
         let keyType = (data1 & 0xFFFF_0000) >> 16
         guard let keyCode = functionKeyByAuxiliaryKeyType[keyType] else {
             return nil
@@ -423,11 +429,12 @@ enum SystemDefinedKeyDecoder {
             return nil
         }
 
-        return KeyboardStroke(
+        let stroke = KeyboardStroke(
             keyCode: keyCode,
             phase: phase,
             modifiers: modifiers.subtracting([.function])
         )
+        return (stroke, keyType)
     }
 }
 

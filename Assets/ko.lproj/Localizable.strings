@@ -26,7 +26,10 @@
 "Bottom half" = "아래쪽 절반";
 "Bottom-left quarter" = "왼쪽 아래 1/4";
 "Bottom-right quarter" = "오른쪽 아래 1/4";
+"Browser F3" = "브라우저 F3";
 "Browser F5 / Shift+F5" = "브라우저 F5 / Shift+F5";
+"Browser F11" = "브라우저 F11";
+"Browser F12" = "브라우저 F12";
 "Browser Ctrl+H" = "브라우저 Ctrl+H";
 "History" = "방문 기록";
 "History in browsers; ⌘H elsewhere" = "브라우저에서는 방문 기록, 그 외에는 ⌘H";
@@ -175,6 +178,9 @@
 "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping." = "읽기 전용 검사입니다. Windsify Mac은 다른 앱이나 시스템 매핑을 비활성화하거나 제거하지 않습니다.";
 "Redo" = "다시 실행";
 "Refresh / Hard refresh" = "새로 고침 / 강력 새로 고침";
+"Find next" = "다음 찾기";
+"Toggle full screen" = "전체 화면 전환";
+"Open developer tools" = "개발자 도구 열기";
 "Refresh Status" = "상태 새로 고침";
 "Refresh compatibility status" = "호환성 상태 새로 고침";
 "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged." = "원격 데스크톱 앱에는 Ctrl, Win, Alt 단축키가 변경 없이 전달됩니다.";

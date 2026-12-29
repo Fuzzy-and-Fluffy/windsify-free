@@ -49,7 +49,8 @@ based on the [Taiwan](https://support.apple.com/zh-tw/102650) and
 | Accessibility | 輔助使用 | 輔助使用 |
 | Terminal | 終端機 | 終端機 |
 | Shortcut Help | 快速鍵說明 | 快捷鍵說明 |
-| Screen recording | 螢幕錄製 | 螢幕錄製 |
+| Screen Recording permission (short name) | 螢幕錄影 | 螢幕錄影 |
+| Screen & System Audio Recording (System Settings pane) | 螢幕與系統錄音 | 螢幕與系統錄音 |
 
 Copy labels here refer to clipboard operations, including Finder copy-and-move.
 A future Duplicate action must use `複製` in Taiwan; do not blindly rewrite

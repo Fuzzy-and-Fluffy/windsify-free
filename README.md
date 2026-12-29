@@ -23,7 +23,7 @@ Included behavior:
 - Ctrl+Arrow and Ctrl+Delete word navigation and deletion;
 - Alt+Tab, Alt+Shift+Tab, Alt+F4 and Ctrl+F4;
 - Ctrl+Insert and Shift+Insert;
-- Ctrl+H opens History in Safari, Chrome, Edge, Brave, Arc, Firefox and Opera;
+- Ctrl+H opens History in Safari, Chrome, Edge, Brave, Arc, Firefox, Opera and Opera GX;
 - a bare Windows key opens the selected search app (Spotlight by default, or installed Raycast);
 - Win+Space input-source switching;
 - the Windows Application/Menu key opens the focused contextual menu;
@@ -89,6 +89,33 @@ change keyboard settings. Existing choices persist, and upgrades never repeat
 the first-launch welcome. The settings guide link opens the matching regional
 website. See [localization rationale and glossary](docs/interface-localization.md).
 
+## Verify a Free download
+
+Use GitHub CLI to keep the ZIP intact. From a checkout of the Free release
+tag, replace X.Y.Z below. You need macOS developer tools, Python 3 and
+an authenticated `gh`.
+
+```sh
+v=X.Y.Z
+tag="free-v$v"
+dir=$(mktemp -d)
+gh release download "$tag" --repo https://github.com/Fuzzy-and-Fluffy/windsify-free \
+  --pattern "Windsify-Free-$v-unsigned.zip" --pattern "Windsify-Free-$v.dmg" --dir "$dir"
+mkdir "$dir/dmg"
+hdiutil attach "$dir/Windsify-Free-$v.dmg" -readonly -nobrowse -mountpoint "$dir/dmg"
+python3 scripts/free_artifact.py "$tag" "$(git rev-parse "$tag^{commit}")" \
+  "$dir/Windsify-Free-$v-unsigned.zip" "$dir/dmg/Windsify Mac.app"
+```
+
+This verifies GitHub's build for that commit, tag and workflow. It checks
+the Developer ID team (`2KRCQ234QD`), hardened runtime and absence of
+entitlements, then compares the app with the ZIP. You still trust GitHub
+and the tools. A match cannot prove safety or verify the official download
+with Pro. When finished, run `hdiutil detach "$dir/dmg"`.
+
+Quit Windsify before installing. Free replaces `Windsify Mac.app` in the
+same folder. It has no Pro features or automatic updates. Keep one copy.
+
 ## Build and test
 
 Requirements: macOS 15+, Xcode 26+, and
@@ -102,11 +129,16 @@ Or generate the project directly:
 
 ```sh
 xcodegen generate
-xcodebuild -project WindsifyFree.xcodeproj \
+./scripts/xcode.sh free -project WindsifyFree.xcodeproj \
   -scheme WindsifyFree \
   -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO test
 ```
+
+Direct builds keep DerivedData under the ignored `build/` directory.
+Verification and packaging remove their own temporary output on exit.
+Set `WINDSIFY_BUILD_ROOT` to an absolute directory to override it. The Xcode app
+uses its own Derived Data setting.
 
 The project specification sets the version and build number, so a source build
 reports those of the commit you check out. No version override is needed.
@@ -122,7 +154,6 @@ Copyright © 2026 Wondering Works.
 
 Windsify Free is licensed under GNU GPL version 3 only. See [LICENSE](LICENSE).
 The separately distributed Windsify Pro product is not included in this
-repository. The signed DMG attached to this repository's Releases is the
-official Windsify app: it is built from the private Windsify codebase, contains
-Pro under the Wondering Works commercial EULA, and is not a build of this
-source.
+repository. The official `Windsify-X.Y.Z.dmg` comes from the private codebase
+and includes Pro under the Wondering Works commercial EULA. Only the separate
+`Windsify-Free-X.Y.Z.dmg` is built from this source.

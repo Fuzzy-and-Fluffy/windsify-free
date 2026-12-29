@@ -20,7 +20,8 @@ enum BrowserHistoryShortcut {
         "company.thebrowser.browser",
     ]
 
-    /// Command+Shift+H per the Opera keyboard shortcut page. Firefox: its
+    /// Command+Shift+H per the Opera keyboard shortcut page and Opera GX's
+    /// History FAQ (https://www.opera.com/gx/features/fake-my-history). Firefox: its
     /// source, browser/base/content/browser-sets.inc.xhtml, defines the
     /// history sidebar key key_gotoHistory (the Windows Ctrl+H action) as
     /// "H" with accel+shift on macOS, from browser/locales/en-US/browser/
@@ -28,6 +29,7 @@ enum BrowserHistoryShortcut {
     /// Developer Edition.
     private static let commandShiftH: Set<String> = [
         "com.operasoftware.opera",
+        "com.operasoftware.operagx",
         "org.mozilla.firefox",
         "org.mozilla.firefoxdeveloperedition",
     ]

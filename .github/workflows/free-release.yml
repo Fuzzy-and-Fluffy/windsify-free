@@ -1,0 +1,47 @@
+name: Build verifiable Free download
+
+on:
+  push:
+    tags: ['free-v*.*.*']
+
+permissions: {}
+
+jobs:
+  build:
+    if: >-
+      github.event.created && !github.event.deleted &&
+      github.event.repository.html_url == 'https://github.com/Fuzzy-and-Fluffy/windsify-free'
+    runs-on: macos-26
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash .github/prepare-toolchain.sh
+      - run: ./scripts/build-free-release.sh "$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: free-unsigned
+          path: Windsify-Free-*-unsigned.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  attest:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: free-unsigned
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: Windsify-Free-*-unsigned.zip
+          create-storage-record: false
+# No release write access. The Mac verifies this ZIP and stages both files in a draft.

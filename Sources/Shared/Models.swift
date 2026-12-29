@@ -115,6 +115,13 @@ enum FinderClipboardAction: Equatable, Sendable {
 struct RuleDecision: Equatable, Sendable {
     let ruleID: String
     let action: EngineAction
+    let allowsAutoRepeat: Bool
+
+    init(ruleID: String, action: EngineAction, allowsAutoRepeat: Bool = true) {
+        self.ruleID = ruleID
+        self.action = action
+        self.allowsAutoRepeat = allowsAutoRepeat
+    }
 }
 
 enum MacKeyCode {

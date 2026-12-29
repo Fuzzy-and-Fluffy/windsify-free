@@ -26,7 +26,10 @@
 "Bottom half" = "Metade inferior";
 "Bottom-left quarter" = "Quarto inferior esquerdo";
 "Bottom-right quarter" = "Quarto inferior direito";
+"Browser F3" = "Navegador: F3";
 "Browser F5 / Shift+F5" = "Navegador: F5 / Shift+F5";
+"Browser F11" = "Navegador: F11";
+"Browser F12" = "Navegador: F12";
 "Browser Ctrl+H" = "Navegador: Ctrl+H";
 "History" = "Histórico";
 "History in browsers; ⌘H elsewhere" = "Histórico nos navegadores; ⌘H nos demais";
@@ -175,6 +178,9 @@
 "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping." = "Verificações somente leitura. O Windsify Mac nunca desativa nem desinstala outro app ou mapeamento do sistema.";
 "Redo" = "Refazer";
 "Refresh / Hard refresh" = "Recarregar / Recarregar sem cache";
+"Find next" = "Localizar próxima ocorrência";
+"Toggle full screen" = "Alternar tela cheia";
+"Open developer tools" = "Abrir ferramentas do desenvolvedor";
 "Refresh Status" = "Atualizar Status";
 "Refresh compatibility status" = "Atualizar status de compatibilidade";
 "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged." = "Apps de área de trabalho remota recebem os atalhos com Ctrl, Win e Alt sem alteração.";

@@ -460,7 +460,7 @@ final class SystemSpotlightActivation {
     init(
         isTestHost: @escaping () -> Bool = { InputRuntimeSafety.isTestHost },
         shortcutProvider: @escaping () -> KeyboardStroke? = SystemSpotlightActivation.configuredShortcut,
-        eventBuilder: @escaping ([KeyboardStroke]) -> [CGEvent]? = SystemSpotlightActivation.events,
+        eventBuilder: @escaping ([KeyboardStroke]) -> [CGEvent]? = { SystemSpotlightActivation.events(for: $0) },
         publish: @escaping ([CGEvent]) -> Void = { events in
             guard !InputRuntimeSafety.isTestHost else { return }
             for event in events { event.post(tap: .cgSessionEventTap) }
@@ -502,7 +502,8 @@ final class SystemSpotlightActivation {
         reportFailure(failure)
     }
 
-    static func events(for strokes: [KeyboardStroke]) -> [CGEvent]? {
+    static func events(for strokes: [KeyboardStroke],
+                       physicalFlags: CGEventFlags = CGEventTapController.heldModifiers()) -> [CGEvent]? {
         guard let source = CGEventSource(stateID: .combinedSessionState) else { return nil }
         var events: [CGEvent] = []
         for stroke in strokes {
@@ -516,6 +517,7 @@ final class SystemSpotlightActivation {
                                        value: CGEventTapController.syntheticEventMarker)
             events.append(event)
         }
+        CGEventTapController.restoreModifiers(on: events.last, from: physicalFlags)
         return events
     }
 

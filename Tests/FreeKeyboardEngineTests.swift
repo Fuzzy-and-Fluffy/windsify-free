@@ -28,8 +28,8 @@ final class FreeKeyboardEngineTests: XCTestCase {
             }
         }
         for bundleIdentifier in [
-            "com.operasoftware.Opera", "org.mozilla.firefox",
-            "org.mozilla.firefoxdeveloperedition",
+            "com.operasoftware.Opera", "com.operasoftware.OperaGX",
+            "org.mozilla.firefox", "org.mozilla.firefoxdeveloperedition",
         ] {
             XCTAssertEqual(
                 engine.evaluate(
@@ -47,18 +47,13 @@ final class FreeKeyboardEngineTests: XCTestCase {
             ruleID: "generic.control-to-command",
             action: .replace([KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.command])])
         )
-        for bundleIdentifier in [
-            "com.operasoftware.OperaGX", "com.apple.TextEdit",
-        ] {
-            XCTAssertEqual(
-                engine.evaluate(
-                    KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control]),
-                    context: MappingContext(bundleIdentifier: bundleIdentifier)
-                ),
-                hide,
-                bundleIdentifier
-            )
-        }
+        XCTAssertEqual(
+            engine.evaluate(
+                KeyboardStroke(keyCode: MacKeyCode.h, modifiers: [.control]),
+                context: MappingContext(bundleIdentifier: "com.apple.TextEdit")
+            ),
+            hide
+        )
         // Only the exact Ctrl+H chord changes.
         XCTAssertEqual(
             engine.evaluate(

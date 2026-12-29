@@ -26,7 +26,10 @@
 "Bottom half" = "下半屏";
 "Bottom-left quarter" = "左下四分之一屏";
 "Bottom-right quarter" = "右下四分之一屏";
+"Browser F3" = "浏览器 F3";
 "Browser F5 / Shift+F5" = "浏览器 F5 / Shift+F5";
+"Browser F11" = "浏览器 F11";
+"Browser F12" = "浏览器 F12";
 "Browser Ctrl+H" = "浏览器 Ctrl+H";
 "History" = "历史记录";
 "History in browsers; ⌘H elsewhere" = "浏览器中为历史记录，其他应用为 ⌘H";
@@ -175,6 +178,9 @@
 "Read-only checks. Windsify Mac never disables or uninstalls another app or system mapping." = "检查不会更改任何设置。Windsify Mac 不会停用或卸载其他应用，也不会更改系统键位映射。";
 "Redo" = "重做";
 "Refresh / Hard refresh" = "刷新 / 强制刷新";
+"Find next" = "查找下一项";
+"Toggle full screen" = "切换全屏";
+"Open developer tools" = "打开开发者工具";
 "Refresh Status" = "刷新状态";
 "Refresh compatibility status" = "刷新兼容性状态";
 "Remote desktop apps receive Ctrl, Win, and Alt shortcuts unchanged." = "在远程桌面应用中，Ctrl、Win 和 Alt 快捷键会原样传递。";
@@ -199,12 +205,12 @@
 "Screenshot shortcuts" = "截屏快捷键";
 "Screenshot" = "截屏";
 "Capture Selection to Clipboard" = "截取区域并复制到剪贴板";
-"Allow Screen Recording" = "允许屏幕录制";
-"Allow Windsify Mac to record the screen in System Settings, then use Capture Selection to Clipboard again. Windsify keeps the captured image in memory and only copies your selection." = "请在系统设置中允许 Windsify Mac 录制屏幕，然后再次使用“截取区域并复制到剪贴板”。Windsify 仅将所选图像保存在内存中并复制到剪贴板。";
+"Allow Screen Recording" = "允许“录屏与系统录音”";
+"Allow Windsify Mac to record the screen in System Settings, then use Capture Selection to Clipboard again. Windsify keeps the captured image in memory and only copies your selection." = "请在系统设置的“录屏与系统录音”中允许 Windsify Mac，然后再次使用“截取区域并复制到剪贴板”。Windsify 仅将所选图像保存在内存中并复制到剪贴板。";
 "Capture unavailable" = "无法截屏";
 "Windsify could not find a display to capture." = "Windsify 未找到可截取的显示器。";
 "Capture failed" = "截屏失败";
-"Windsify could not capture the displays. Check Screen Recording permission and try again." = "Windsify 无法截取显示器画面。请检查屏幕录制权限后重试。";
+"Windsify could not capture the displays. Check Screen Recording permission and try again." = "Windsify 无法截取显示器画面。请检查“录屏与系统录音”权限后重试。";
 "Copy failed" = "复制失败";
 "Windsify could not prepare the selected image for the clipboard." = "Windsify 无法将所选图像准备好复制到剪贴板。";
 "Windsify could not copy the selected image to the clipboard." = "Windsify 无法将所选图像复制到剪贴板。";
