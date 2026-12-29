@@ -115,6 +115,24 @@ def verified_app(archive, tag, commit, destination):
     return app
 
 
+def uuid_offset(data, start, size):
+    count, commands = struct.unpack_from("<II", data, start + 16)
+    cursor = start + 32
+    end = cursor + commands
+    require(end <= start + size, "Invalid load command area")
+    offsets = []
+    for _ in range(count):
+        require(cursor + 8 <= end, "Truncated load command")
+        command, width = struct.unpack_from("<II", data, cursor)
+        require(width >= 8 and cursor + width <= end, "Invalid load command")
+        if command == 0x1B:  # LC_UUID
+            require(width == 24, "Invalid LC_UUID size")
+            offsets.append(cursor + 8)
+        cursor += width
+    require(cursor == end and len(offsets) == 1, "Expected exactly one LC_UUID per slice")
+    return offsets[0]
+
+
 def check_universal_layout(binary):
     # codesign_allocate rewrites the universal container, including padding
     # between slices. Reject hidden data there before normalizing signatures.
@@ -128,6 +146,7 @@ def check_universal_layout(binary):
                 (cpu, subtype) == struct.unpack_from("<II", data, start + 4) and
                 (cpu, alignment) in ((0x1000007, 12), (0x1000007, 14), (0x100000C, 14)),
                 "Invalid universal slice")
+        uuid_offset(data, start, size)
         boundary = 1 << alignment
         require(start == (end + boundary - 1) // boundary * boundary and not any(data[end:start]),
                 "Changed executable padding")
