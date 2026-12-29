@@ -133,7 +133,8 @@ final class KarabinerRemapMonitor {
             directory: homeDirectory,
             path: ".config/karabiner/karabiner.json", now: now)
         system = KarabinerConfigurationReader(
-            directory: systemDirectory, path: "config/karabiner.json", now: now)
+            directory: systemDirectory, path: "config/karabiner.json",
+            userConfiguration: false, now: now)
         installation = systemDirectory.appendingPathComponent("Karabiner-Elements")
         self.userProcessNames = userProcessNames
     }
@@ -200,6 +201,101 @@ enum CurrentUserProcesses {
     }
 }
 
+/// Walk only the user's configuration directories. Never ask Foundation to
+/// standardize a link target: that can consult the filesystem before approval.
+private enum KarabinerConfigurationPath: Equatable {
+    struct Identity: Equatable {
+        let device: dev_t
+        let inode: ino_t
+
+        init(_ info: stat) {
+            device = info.st_dev
+            inode = info.st_ino
+        }
+    }
+
+    case approved(String, Identity?)
+    case missing
+    case unsafe
+
+    private static let restricted: Set<String> = [
+        "desktop", "documents", "downloads", "library", "pictures", "photos",
+        "music", "movies", ".trash", ".ssh", ".gnupg", ".aws"
+    ]
+
+    private static func allowed(_ name: String) -> Bool {
+        let key = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                               locale: Locale(identifier: "en_US_POSIX"))
+        return !restricted.contains(key)
+            && ![".photoslibrary", ".photolibrary", ".musiclibrary", ".imovielibrary",
+                 ".fcpbundle", ".tvlibrary"].contains(where: key.hasSuffix)
+    }
+
+    // Split at the filesystem byte boundary, even next to combining marks.
+    private static let slash = UInt8(ascii: "/")
+
+    private static func components(_ path: String) -> [String] {
+        path.utf8.split(separator: slash).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    static func resolve(home: String, path: String) -> Self {
+        // A relocated home can itself be on a protected volume or be a link.
+        let base = components(home)
+        guard let first = base.first, !["volumes", "network"].contains(first.lowercased()),
+              home == "/" + base.joined(separator: "/") else { return .unsafe }
+        var prefix = ""
+        var info = stat()
+        for part in base {
+            prefix += "/" + part
+            guard part != ".", part != "..", lstat(prefix, &info) == 0,
+                  info.st_mode & S_IFMT == S_IFDIR else { return .unsafe }
+        }
+        let homeDevice = info.st_dev
+        let root = home + "/"
+        var pending = Array(components(path).reversed())
+        var folders: [String] = []
+        var links = 0
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        while let name = pending.popLast() {
+            if name == "." { continue }
+            if name == ".." {
+                guard folders.popLast() != nil else { return .unsafe }
+                continue
+            }
+            guard allowed(name) else { return .unsafe }
+            let candidate = root + (folders + [name]).joined(separator: "/")
+            guard lstat(candidate, &info) == 0 else {
+                // A broken link must not select the system-wide fallback.
+                return errno == ENOENT && links == 0 ? .missing : .unsafe
+            }
+            guard info.st_dev == homeDevice else { return .unsafe }
+            if info.st_mode & S_IFMT != S_IFLNK {
+                if pending.isEmpty { return .approved(candidate, Identity(info)) }
+                guard info.st_mode & S_IFMT == S_IFDIR else { return .unsafe }
+                folders.append(name)
+                continue
+            }
+
+            // Karabiner supports a linked folder, not a linked JSON file.
+            links += 1
+            guard !pending.isEmpty, links <= 16 else { return .unsafe }
+            let count = readlink(candidate, &buffer, buffer.count)
+            guard count > 0, count < buffer.count else { return .unsafe }
+            buffer[count] = 0
+            guard let target = String(validatingCString: buffer) else { return .unsafe }
+            if target.utf8.first == slash {
+                guard target.utf8.starts(with: root.utf8) else { return .unsafe }
+                folders.removeAll()
+                let suffix = target.utf8.dropFirst(root.utf8.count)
+                pending += components(String(decoding: suffix, as: UTF8.self)).reversed()
+            } else {
+                pending += components(target).reversed()
+            }
+        }
+        return .unsafe
+    }
+}
+
 /// Reads one configuration file, read-only and with a size limit. Its
 /// contents are not logged or stored: only the yes or no answer is kept.
 final class KarabinerConfigurationReader {
@@ -217,8 +313,10 @@ final class KarabinerConfigurationReader {
 
     private let directory: URL
     private let path: String
+    private let userConfiguration: Bool
+    private let openFile: (String, Int32) -> Int32
     private let now: () -> TimeInterval
-    private var seen: (stamp: Stamp?, parsed: Bool?)?
+    private var seen: (stamp: Stamp?, parsed: Bool?, missing: Bool)?
     private var answer = false
     private var failingSince: TimeInterval?
 
@@ -228,10 +326,14 @@ final class KarabinerConfigurationReader {
     init(
         directory: URL,
         path: String,
+        userConfiguration: Bool = true,
+        openFile: @escaping (String, Int32) -> Int32 = { open($0, $1) },
         now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.directory = directory
         self.path = path
+        self.userConfiguration = userConfiguration
+        self.openFile = openFile
         self.now = now
     }
 
@@ -239,6 +341,7 @@ final class KarabinerConfigurationReader {
     var needsRescan: Bool {
         guard let seen else { return false }
         return failingSince != nil || withFile { _, stamp in stamp } != seen.stamp
+            || isMissing != seen.missing
     }
 
     func forget() {
@@ -255,7 +358,7 @@ final class KarabinerConfigurationReader {
                 .flatMap(KarabinerConfigurationRules.remaps))
         }
         let unchanged = seen.map { $0.stamp == stamp } ?? false
-        seen = (stamp, parsed)
+        seen = (stamp, parsed, isMissing)
 
         if let parsed {
             answer = parsed
@@ -275,28 +378,39 @@ final class KarabinerConfigurationReader {
         return answer
     }
 
-    /// The stamp is nil for a missing, linked, unreadable, special or
-    /// oversized file.
+    private var configurationPath: KarabinerConfigurationPath {
+        if userConfiguration {
+            return .resolve(home: directory.path, path: path)
+        }
+        return .approved(directory.path + "/" + path, nil)
+    }
+
     private func withFile<Result>(_ body: (Int32, Stamp?) -> Result) -> Result {
-        // Resolve the starting folder only. A link below it could lead into a
-        // folder that macOS protects with a privacy prompt, so none is followed.
-        isMissing = false
-        var base = [CChar](repeating: 0, count: Int(PATH_MAX))
-        guard realpath(directory.path, &base) != nil else {
-            isMissing = errno == ENOENT
-            return body(-1, nil)
-        }
-        let file = String(cString: base) + "/" + path
-        let descriptor = open(file, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
-        guard descriptor >= 0 else {
-            isMissing = errno == ENOENT
-            return body(-1, nil)
-        }
+        let result = configurationPath
+        isMissing = result == .missing
+        guard case let .approved(file, identity) = result else { return body(-1, nil) }
+
+        // Open only the expanded path. The kernel rejects a new link in ANY
+        // component, even if a directory was replaced after the walk.
+        let descriptor = openFile(file, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK | O_CLOEXEC)
+        guard descriptor >= 0 else { return body(-1, nil) }
         defer { close(descriptor) }
+
+        // Verify the descriptor and the original chain before reading or
+        // reusing a cached answer. F_GETPATH preserves on-disk case. The
+        // volume lookup and file identity distinguish case-sensitive siblings.
+        var actual = [CChar](repeating: 0, count: Int(PATH_MAX))
+        guard fcntl(descriptor, F_GETPATH, &actual) == 0,
+              let opened = String(validatingCString: actual),
+              opened.caseInsensitiveCompare(file) == .orderedSame,
+              configurationPath == result else { return body(descriptor, nil) }
         var info = stat()
         guard fstat(descriptor, &info) == 0,
               info.st_mode & S_IFMT == S_IFREG,
               info.st_size <= Self.sizeLimit else { return body(descriptor, nil) }
+        if let identity, identity != KarabinerConfigurationPath.Identity(info) {
+            return body(descriptor, nil)
+        }
         return body(descriptor, Stamp(
             device: info.st_dev,
             inode: info.st_ino,

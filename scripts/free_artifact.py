@@ -123,24 +123,73 @@ def check_universal_layout(binary):
     require((magic, count) == (0xCAFEBABE, 2), "Unexpected universal header")
     end = 8 + count * 20
     for index in range(count):
-        _, _, start, size, alignment = struct.unpack_from(">IIIII", data, 8 + index * 20)
-        require(alignment <= 30 and size > 0 and start + size <= len(data),
+        cpu, subtype, start, size, alignment = struct.unpack_from(">IIIII", data, 8 + index * 20)
+        require(size >= 32 and start + size <= len(data) and
+                (cpu, subtype) == struct.unpack_from("<II", data, start + 4) and
+                (cpu, alignment) in ((0x1000007, 12), (0x1000007, 14), (0x100000C, 14)),
                 "Invalid universal slice")
         boundary = 1 << alignment
         require(start == (end + boundary - 1) // boundary * boundary and not any(data[end:start]),
                 "Changed executable padding")
         end = start + size
     require(end == len(data), "Changed executable length")
+    return data
+
+
+def check_signature_space(reference, candidate):
+    # codesign adds one load command in previously empty header padding and
+    # appends a 16-byte-aligned signature. Check bytes the tools may overwrite.
+    for index in range(2):
+        offset = 8 + index * 20
+        cpu, subtype, start, size, _ = struct.unpack_from(">IIIII", reference, offset)
+        other, sub, pos, length, _ = struct.unpack_from(">IIIII", candidate, offset)
+        require((cpu, subtype) == (other, sub), "Changed executable architecture")
+        count, commands = struct.unpack_from("<II", reference, start + 16)
+        end = 32 + commands
+        require(end + 16 <= size and length >= size, "Changed executable length")
+        if size == length:
+            require(reference[start:start+size] == candidate[pos:pos+length], "Changed executable")
+            continue
+        # Compare the full original payload, including trailing zeros that
+        # removing a signature might otherwise trim.
+        require(reference[start+end+16:start+size] == candidate[pos+end+16:pos+size],
+                "Changed executable content")
+        require(not any(reference[start+end:start+end+16]) and
+                struct.unpack_from("<II", candidate, pos + 16) == (count + 1, commands + 16),
+                "Changed executable header")
+        code, width, sig, span = struct.unpack_from("<IIII", candidate, pos + end)
+        require((code, width) == (0x1D, 16) and sig == ((size + 15) & ~15) and
+                sig + span == length and span > 0 and not any(candidate[pos+size:pos+sig]),
+                "Changed executable signature space")
+
+        # The signature extends the last segment. Its file size must cover
+        # the slice exactly and its VM size must be a normal page rounding.
+        cursor = start + 32
+        for _ in range(count):
+            command, width = struct.unpack_from("<II", reference, cursor)
+            require(width >= 8 and cursor + width <= start + end, "Invalid load command")
+            if command == 0x19 and reference[cursor+8:cursor+24].rstrip(b"\0") == b"__LINKEDIT":
+                vm, fileoff, filesize = struct.unpack_from("<QQQ", candidate, pos + cursor - start + 32)
+                pages = (4096, 16384) if cpu == 0x1000007 else (16384,)
+                require(fileoff + filesize == length and
+                        any(vm == (filesize + page - 1) // page * page for page in pages),
+                        "Changed executable link edit size")
+                break
+            cursor += width
+        else:
+            raise ValueError("Missing link edit segment")
 
 
 def normalized(binary, folder):
-    check_universal_layout(binary)
-    # Give both Mach-O files the same signature space and then remove it.
-    # This accounts for load-command and __LINKEDIT padding on unsigned slices.
-    # No signing key is needed. Neither input is modified.
-    padded, stripped = folder / "padded", folder / "stripped"
-    subprocess.run(["xcrun", "codesign_allocate", "-i", binary, "-a", "arm64", "32768",
-                    "-a", "x86_64", "32768", "-o", padded], check=True)
+    # Signing may repack the universal file with 16 KiB alignment on both
+    # architectures. Validate the original padding first, then repack copies.
+    aligned, padded, stripped = folder / "aligned", folder / "padded", folder / "stripped"
+    subprocess.run(["lipo", binary, "-create", "-segalign", "x86_64", "4000",
+                    "-segalign", "arm64", "4000", "-output", aligned], check=True)
+    # Grow past the signed __LINKEDIT allocation. Removing a signature does
+    # not shrink an existing larger vmsize on every toolchain.
+    subprocess.run(["xcrun", "codesign_allocate", "-i", aligned, "-a", "arm64", "65536",
+                    "-a", "x86_64", "65536", "-o", padded], check=True)
     subprocess.run(["xcrun", "codesign_allocate", "-i", padded, "-r", "-o", stripped],
                    check=True)
     return stripped.read_bytes()
@@ -156,6 +205,8 @@ def compare(reference, candidate):
         if kind == stat.S_IFREG and item != BINARY:
             require((reference / item).read_bytes() == (candidate / item).read_bytes(),
                     f"Changed resource: {item}")
+    check_signature_space(check_universal_layout(reference / BINARY),
+                          check_universal_layout(candidate / BINARY))
     with tempfile.TemporaryDirectory() as left, tempfile.TemporaryDirectory() as right:
         require(normalized(reference / BINARY, Path(left)) ==
                 normalized(candidate / BINARY, Path(right)), "Changed executable")

@@ -34,6 +34,7 @@ struct SyntheticKeyboardEventFactory {
     typealias SourceProvider = (_ originalEvent: CGEvent) -> CGEventSource?
 
     private let sourceProvider: SourceProvider
+    var shapeSource = SyntheticKeyShapeSource.shared
     var makeEvent: (CGEventSource, CGKeyCode, Bool) -> CGEvent? = {
         CGEvent(keyboardEventSource: $0, virtualKey: $1, keyDown: $2)
     }
@@ -45,23 +46,17 @@ struct SyntheticKeyboardEventFactory {
         self.sourceProvider = sourceProvider
     }
 
-    // Never post from this state table. Quartz supplies only the target key's shape.
-    private static let shapeSource = CGEventSource(stateID: .privateState)
-
-    fileprivate func replacementEvent(
+    func replacementEvent(
         for stroke: KeyboardStroke, source: CGEventSource, ambient: CGEventFlags
     ) -> CGEvent? {
         let down = stroke.phase == .down
         guard let event = makeEvent(source, stroke.keyCode, down),
-              let shapeSource = Self.shapeSource,
-              let clean = CGEvent(keyboardEventSource: shapeSource, virtualKey: stroke.keyCode, keyDown: down)
+              let keyFlags = shapeSource.flags(for: stroke.keyCode, keyDown: down)
         else { return nil }
 
-        let keyBits: CGEventFlags = [.maskSecondaryFn, .maskNumericPad, .maskHelp]
         let sides = CGEventFlags(rawValue: 0x207f)
-        var shape = event.flags.subtracting(keyBits.union(sides))
-        shape.formUnion(clean.flags.intersection(keyBits))
-        shape.formUnion(ambient.intersection(sides))
+        // The posting state table can contain stale Caps Lock and unknown bits.
+        let shape = keyFlags.union(ambient.intersection(sides))
         event.flags = CGEventTapController.composedFlags(
             targetShape: shape, ambient: ambient, modifiers: stroke.modifiers
         )
@@ -951,7 +946,7 @@ final class CGEventTapController {
         events.reserveCapacity(strokes.count)
         for stroke in strokes {
             guard stroke.phase == .up,
-                  let event = factory.replacementEvent(for: stroke, source: source, ambient: []) else {
+                  let event = factory.replacementEvent(for: stroke, source: source, ambient: physicalFlags) else {
                 return nil
             }
             restoreModifiers(on: event, from: physicalFlags)
