@@ -35,11 +35,16 @@ struct WindsifyFreeApp: App {
     @StateObject private var appState: FreeAppState
     @StateObject private var language: AppLanguageStore
 
+    private let history: ReleaseHistory
+    @State private var automatic: Bool
+
     init() {
-        let languageStore = AppLanguageStore(
-            hasExistingInstallation: AppLanguageStore.hasExistingInstallation()
-        )
+        let launch = LaunchPreferences()
+        history = launch.history
+        let languageStore = launch.language
         _language = StateObject(wrappedValue: languageStore)
+        let catalog = ReleaseEntry<Never>.shared(locale: languageStore.locale)
+        _automatic = State(initialValue: history.prepare(catalog))
         _appState = Self.launchState(FreeAppState(), checks: InputHealthChecks.live())
     }
 
@@ -75,6 +80,18 @@ struct WindsifyFreeApp: App {
             Image(systemName: "keyboard.fill")
                 .accessibilityLabel("Windsify Free")
         }
+
+        Window(Text(verbatim: L10n.text("What’s New")), id: ReleaseHistory.windowID) {
+            let catalog = ReleaseEntry<Never>.shared(locale: language.locale)
+            let entries = history.entries(catalog, automatic: automatic)
+            WhatsNewView(history: history, automatic: automatic, entries: entries) { _ in EmptyView() }
+                .environment(\.locale, language.locale)
+                .onDisappear { automatic = false }
+        }
+        .windowResizability(.contentSize)
+        .defaultPosition(.center)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(automatic && appState.accessibilityStatus == .granted ? .presented : .suppressed)
     }
 }
 
@@ -99,6 +116,11 @@ private struct FreeMenuBarView: View {
 
         Button("Settings…") {
             openSettings()
+        }
+
+        Button("What’s New") {
+            openWindow(id: ReleaseHistory.windowID)
+            NSApplication.shared.activate(ignoringOtherApps: true)
         }
 
         Button("Refresh Status") {

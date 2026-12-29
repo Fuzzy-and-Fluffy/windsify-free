@@ -499,3 +499,6 @@
 "Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "Copia e incolla con Ctrl+C e Ctrl+V nel terminale di VS Code";
 "Adds shortcut settings to VS Code and removes them when turned off." = "Aggiunge impostazioni delle scorciatoie a VS Code e le rimuove quando lo disattivi.";
 "Turn On" = "Attiva";
+
+"What’s New" = "Novità";
+"No new features in this version." = "Questa versione non include nuove funzionalità.";

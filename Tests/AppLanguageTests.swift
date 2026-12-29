@@ -433,3 +433,49 @@ private final class LanguageScreenshotFixture: AppEngineControlling, WindowComma
     func removeStoredLicense() -> ProductAccessSnapshot { currentSnapshot() }
 }
 #endif
+
+extension AppLanguageTests {
+    @MainActor
+    func testEachLegacyInstallationMarkerAlone() throws {
+        let suite = "LegacyReleaseHistory.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for key in [AppLanguageStore.initializedKey, AppLanguageStore.preferenceKey,
+                    "runtimeAccessibilityGranted", "keyboardTranslationEnabled"] {
+            defaults.removePersistentDomain(forName: suite)
+            let value: Any = key == AppLanguageStore.preferenceKey ? "en" : false
+            defaults.set(value, forKey: key)
+            let launch = LaunchPreferences(defaults: defaults, current: "1.4.32", existing: true)
+            XCTAssertTrue(launch.history.prepare([ReleaseEntry<Never>(version: "1.4.32", title: "Feature")]), key)
+            XCTAssertNil(defaults.object(forKey: ReleaseHistory.key))
+        }
+    }
+
+    @MainActor
+    func testUpdateHistoryBeforeLanguageInitialization() throws {
+        let suite = "ReleaseHistory.\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let catalog = ["1.4.9", "1.4.32", "1.5.0"].map { ReleaseEntry<Never>(version: $0, title: $0) }
+        func launch(_ version: String) -> [String] {
+            let history = LaunchPreferences(defaults: defaults, current: version, existing: false).history
+            let entries = history.entries(catalog, automatic: true)
+            XCTAssertEqual(history.prepare(catalog), !entries.isEmpty)
+            if !entries.isEmpty {
+                XCTAssertEqual(ReleaseHistory(defaults: defaults, current: version)
+                    .entries(catalog, automatic: true).count, entries.count)
+                history.record()
+            }
+            return entries.map(\.version)
+        }
+        XCTAssertEqual(launch("1.4.10"), [])
+        XCTAssertEqual(launch("1.4.31"), [])
+        XCTAssertEqual(launch("1.5.1"), ["1.4.32", "1.5.0"])
+        XCTAssertEqual(launch("1.5.1"), [])
+        XCTAssertEqual(launch("1.4.9"), [])
+        XCTAssertEqual(launch("1.5.1"), [])
+        defaults.removeObject(forKey: ReleaseHistory.key)
+        XCTAssertEqual(launch("1.4.32"), ["1.4.9", "1.4.32"])
+        XCTAssertEqual(launch("1.4.32"), [])
+    }
+}

@@ -205,7 +205,7 @@
 "Screenshot shortcuts" = "截圖快捷鍵";
 "Screenshot" = "截圖";
 "Capture Selection to Clipboard" = "截取選取範圍並複製到剪貼板";
-"Allow Screen Recording" = "允許螢幕錄影";
+"Allow Screen Recording" = "允許「螢幕與系統錄音」";
 "Allow Windsify Mac to record the screen in System Settings, then use Capture Selection to Clipboard again. Windsify keeps the captured image in memory and only copies your selection." = "請在系統設定的「螢幕與系統錄音」中允許 Windsify Mac 錄影，然後再次使用「截取選取範圍並複製到剪貼板」。Windsify 僅將所選圖像儲存在記憶體中並複製到剪貼板。";
 "Capture unavailable" = "無法截圖";
 "Windsify could not find a display to capture." = "Windsify 未找到可截取的顯示器。";
@@ -499,3 +499,6 @@
 "Copy and paste with Ctrl+C and Ctrl+V in the VS Code terminal" = "在 VS Code 終端機裡用 Ctrl+C、Ctrl+V 複製貼上";
 "Adds shortcut settings to VS Code and removes them when turned off." = "會在 VS Code 裡加入快捷鍵設定，關閉後移除。";
 "Turn On" = "開啟";
+
+"What’s New" = "更新內容";
+"No new features in this version." = "此版本沒有新功能。";
