@@ -295,9 +295,9 @@ extension WindowCommand {
         case .windowsRight:
             return "Right half or quarter"
         case .windowsUp:
-            return "Maximize or upper quarter"
+            return "Maximize, upper quarter, or half"
         case .windowsDown:
-            return "Restore, lower quarter, or minimize"
+            return "Restore, lower quarter, half, or minimize"
         case .leftHalf:
             return "Left half"
         case .rightHalf:

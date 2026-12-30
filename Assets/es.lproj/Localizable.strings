@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "Gestionar licencia y equipos en Polar";
 "Matching Command shortcut" = "Atajo equivalente con Comando (⌘)";
 "Maximize height" = "Maximizar altura";
-"Maximize or upper quarter" = "Maximizar o cuarto superior";
+"Maximize, upper quarter, or half" = "Maximizar, cuarto superior o mitad";
 "Minimize all" = "Minimizar todo";
 "Move by word or paragraph" = "Moverse por palabras o párrafos";
 "Move copied files" = "Mover archivos copiados";
@@ -192,7 +192,7 @@
 "Restore" = "Restaurar";
 "Restore minimized" = "Restaurar minimizadas";
 "Restore or minimize" = "Restaurar o minimizar";
-"Restore, lower quarter, or minimize" = "Restaurar, cuarto inferior o minimizar";
+"Restore, lower quarter, half, or minimize" = "Restaurar, cuarto inferior, mitad o minimizar";
 "Return here; window management starts automatically." = "Vuelve aquí; la gestión de ventanas se iniciará automáticamente.";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "Revisa Ajustes del Sistema → Teclado → Funciones rápidas de teclado → Teclas de modificación. Windsify Mac no cambiará estos ajustes.";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "Revisa sus atajos activos y ponla en pausa o ciérrala si ves acciones duplicadas. Windsify Mac no la cambiará automáticamente.";
@@ -502,3 +502,4 @@
 
 "What’s New" = "Novedades";
 "No new features in this version." = "Esta versión no incluye funciones nuevas.";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "Desde una mitad, Win+Arriba y Win+Abajo llevan la ventana al cuarto superior o inferior, y la tecla contraria la devuelve a la mitad, también después de que el Dock pase a otra pantalla. Un doble clic en la barra de título maximiza la ventana y otro doble clic la restaura, por ejemplo en Word. Si una app no responde enseguida, Win+flechas lo intentan poco después.";

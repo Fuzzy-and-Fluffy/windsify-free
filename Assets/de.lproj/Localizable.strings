@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "Lizenz und Geräte in Polar verwalten";
 "Matching Command shortcut" = "Passendes Tastenkürzel mit Befehlstaste (⌘)";
 "Maximize height" = "Höhe maximieren";
-"Maximize or upper quarter" = "Maximieren oder oberes Viertel";
+"Maximize, upper quarter, or half" = "Maximieren, oberes Viertel oder Hälfte";
 "Minimize all" = "Alle minimieren";
 "Move by word or paragraph" = "Wort- oder absatzweise bewegen";
 "Move copied files" = "Kopierte Dateien verschieben";
@@ -192,7 +192,7 @@
 "Restore" = "Wiederherstellen";
 "Restore minimized" = "Minimierte wiederherstellen";
 "Restore or minimize" = "Wiederherstellen oder minimieren";
-"Restore, lower quarter, or minimize" = "Wiederherstellen, unteres Viertel oder minimieren";
+"Restore, lower quarter, half, or minimize" = "Wiederherstellen, unteres Viertel, Hälfte oder minimieren";
 "Return here; window management starts automatically." = "Kehre hierher zurück; die Fensterverwaltung startet automatisch.";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "Prüfe Systemeinstellungen → Tastatur → Tastaturkurzbefehle → Sondertasten. Windsify Mac ändert diese Einstellungen nicht.";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "Prüfe die aktiven Tastenkürzel und pausiere oder beende das Tool, wenn Aktionen doppelt ausgeführt werden. Windsify Mac ändert es nicht automatisch.";
@@ -502,3 +502,4 @@
 
 "What’s New" = "Was ist neu?";
 "No new features in this version." = "Diese Version enthält keine neuen Funktionen.";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "Aus einer Hälfte führen Win+Oben und Win+Unten ins obere oder untere Viertel, die Gegenrichtung zurück zur Hälfte, auch nachdem das Dock auf einen anderen Bildschirm gewechselt ist. Ein Doppelklick auf die Titelleiste maximiert das Fenster, ein weiterer Doppelklick stellt es wieder her, zum Beispiel in Word. Reagiert eine App nicht sofort, versuchen Win+Pfeiltasten es kurz darauf erneut.";

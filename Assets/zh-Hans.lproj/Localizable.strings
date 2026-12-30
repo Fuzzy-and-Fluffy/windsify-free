@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "在 Polar 中管理许可证和设备";
 "Matching Command shortcut" = "对应的 Command 快捷键";
 "Maximize height" = "垂直最大化";
-"Maximize or upper quarter" = "最大化或上方四分之一屏";
+"Maximize, upper quarter, or half" = "最大化、上方四分之一屏或半屏";
 "Minimize all" = "全部最小化";
 "Move by word or paragraph" = "按词或段落移动";
 "Move copied files" = "移动已复制的文件";
@@ -192,7 +192,7 @@
 "Restore" = "还原";
 "Restore minimized" = "还原已最小化的窗口";
 "Restore or minimize" = "还原或最小化";
-"Restore, lower quarter, or minimize" = "还原、下方四分之一屏或最小化";
+"Restore, lower quarter, half, or minimize" = "还原、下方四分之一屏、半屏或最小化";
 "Return here; window management starts automatically." = "返回此处，窗口管理会自动启动。";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "请检查“系统设置 → 键盘 → 键盘快捷键 → 修饰键”。Windsify Mac 不会更改这些设置。";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "请检查该工具启用的快捷键。如果出现重复操作，请暂停或退出该工具。Windsify Mac 不会自动更改该工具。";
@@ -502,3 +502,4 @@
 
 "What’s New" = "更新内容";
 "No new features in this version." = "此版本没有新功能。";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "在半屏时按 Win+上/下方向键可放到上方或下方四分之一屏，再按相反的方向键就回到半屏；程序坞移到另一台显示器后也一样。双击标题栏让窗口最大化，再双击一次还原，例如在 Word 中。应用没有立即响应时，Win+方向键会稍后自动重试。";

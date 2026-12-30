@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "Gestisci licenza e dispositivi in Polar";
 "Matching Command shortcut" = "Scorciatoia corrispondente con Comando";
 "Maximize height" = "Massimizza altezza";
-"Maximize or upper quarter" = "Massimizza o quarto superiore";
+"Maximize, upper quarter, or half" = "Massimizza, quarto superiore o metà";
 "Minimize all" = "Riduci tutto a icona";
 "Move by word or paragraph" = "Sposta per parola o paragrafo";
 "Move copied files" = "Sposta i file copiati";
@@ -192,7 +192,7 @@
 "Restore" = "Ripristina";
 "Restore minimized" = "Ripristina finestre ridotte";
 "Restore or minimize" = "Ripristina o riduci a icona";
-"Restore, lower quarter, or minimize" = "Ripristina, quarto inferiore o riduci a icona";
+"Restore, lower quarter, half, or minimize" = "Ripristina, quarto inferiore, metà o riduci a icona";
 "Return here; window management starts automatically." = "Torna qui: la gestione delle finestre si avvia automaticamente.";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "Controlla Impostazioni di Sistema → Tastiera → Abbreviazioni da tastiera → Tasti modificatori. Windsify Mac non modifica queste impostazioni.";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "Controlla le scorciatoie attive e, se noti azioni doppie, mettila in pausa o chiudila. Windsify Mac non la modificherà automaticamente.";
@@ -502,3 +502,4 @@
 
 "What’s New" = "Novità";
 "No new features in this version." = "Questa versione non include nuove funzionalità.";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "Da una metà, Win+Su e Win+Giù portano la finestra nel quarto superiore o inferiore e il tasto opposto la riporta alla metà, anche dopo che il Dock è passato a un altro schermo. Il doppio clic sulla barra del titolo ingrandisce la finestra e un altro doppio clic la ripristina, per esempio in Word. Se un’app non risponde subito, Win+frecce riprovano poco dopo.";
