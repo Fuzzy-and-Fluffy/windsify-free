@@ -123,6 +123,9 @@ struct SyntheticKeyboardEventFactory {
 /// It never observes or stores the characters represented by a key event.
 final class CGEventTapController {
     typealias ContextProvider = () -> MappingContext
+    /// What the tap knows without asking the front app: its bundle
+    /// identifier and whether secure input is on.
+    typealias FrontAppProvider = () -> (bundleIdentifier: String?, isSecureInput: Bool)
     typealias ApplicationOpener = (_ bundleIdentifier: String) -> Void
     typealias InputSourceCycler = () -> Void
     typealias ExtendedActionHandler = (
@@ -147,6 +150,7 @@ final class CGEventTapController {
 
     private let engine: any KeyboardMappingEvaluating
     private let contextProvider: ContextProvider
+    private let frontAppProvider: FrontAppProvider
     private let applicationOpener: ApplicationOpener
     private let inputSourceCycler: InputSourceCycler
     private let extendedActionHandler: ExtendedActionHandler
@@ -187,6 +191,7 @@ final class CGEventTapController {
     init(
         engine: any KeyboardMappingEvaluating = KeyboardMappingEngine(),
         contextProvider: ContextProvider? = nil,
+        frontAppProvider: FrontAppProvider? = nil,
         applicationOpener: @escaping ApplicationOpener = CGEventTapController.openApplication,
         inputSourceCycler: @escaping InputSourceCycler = SystemInputSourceCycler.selectNext,
         syntheticEventFactory: SyntheticKeyboardEventFactory =
@@ -197,6 +202,12 @@ final class CGEventTapController {
     ) {
         self.engine = engine
         self.contextProvider = contextProvider ?? { Self.frontmostContext(engine: engine) }
+        // A test's injected context also stands for the front app.
+        self.frontAppProvider = frontAppProvider ?? contextProvider.map { provider in
+            { let context = provider(); return (context.bundleIdentifier, context.isSecureInput) }
+        } ?? {
+            (NSWorkspace.shared.frontmostApplication?.bundleIdentifier, IsSecureEventInputEnabled())
+        }
         self.applicationOpener = applicationOpener
         self.inputSourceCycler = inputSourceCycler
         self.syntheticEventFactory = syntheticEventFactory
@@ -365,8 +376,10 @@ final class CGEventTapController {
         let receivedAt = DispatchTime.now()
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             commandInterrupted?()
+            KeyboardTapLog.disabled(byTimeout: type == .tapDisabledByTimeout)
             if let eventTap {
                 CGEvent.tapEnable(tap: eventTap, enable: true)
+                KeyboardTapLog.reenabled(CGEvent.tapIsEnabled(tap: eventTap))
             }
             return Unmanaged.passUnretained(event)
         }
@@ -488,11 +501,21 @@ final class CGEventTapController {
         }
 
         let contextStarted = ProcessInfo.processInfo.systemUptime
-        let context = contextProvider()
-        let decision = engine.evaluate(
-            stroke,
-            context: context
-        )
+        // Window commands never wait for the front app's focused element.
+        let frontApp = frontAppProvider()
+        let context: MappingContext
+        let decision: RuleDecision
+        if let quick = engine.decisionWithoutFocus(
+            for: stroke,
+            bundleIdentifier: frontApp.bundleIdentifier,
+            isSecureInput: frontApp.isSecureInput
+        ) {
+            context = quick.context
+            decision = quick.decision
+        } else {
+            context = contextProvider()
+            decision = engine.evaluate(stroke, context: context)
+        }
         shortcutDecisionObserver?(event, stroke, context, decision,
                                   (ProcessInfo.processInfo.systemUptime - contextStarted) * 1_000)
         let accessibilityTextNavigationHandled =

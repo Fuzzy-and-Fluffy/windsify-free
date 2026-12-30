@@ -51,8 +51,8 @@ targets:
         PRODUCT_MODULE_NAME: WindsifyMac
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: 1.4.32
-        CURRENT_PROJECT_VERSION: 131
+        MARKETING_VERSION: 1.4.36
+        CURRENT_PROJECT_VERSION: 135
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
       configs:

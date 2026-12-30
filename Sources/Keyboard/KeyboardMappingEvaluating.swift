@@ -18,6 +18,16 @@ protocol KeyboardMappingEvaluating: Sendable {
     func codeEditorContext(bundleIdentifier: String?, processIdentifier: Int32) -> MappingContext?
 
     func permitsHostShortcut(in context: MappingContext) -> Bool
+
+    /// The decision and its context for a key that does not depend on the
+    /// focused element, so the event tap need not ask the front app (which
+    /// may be busy). The decision must equal `evaluate` with the full
+    /// context. Nil: the key needs the focus query.
+    func decisionWithoutFocus(
+        for stroke: KeyboardStroke,
+        bundleIdentifier: String?,
+        isSecureInput: Bool
+    ) -> FocusFreeDecision?
 }
 
 extension KeyboardMappingEvaluating {
@@ -28,7 +38,21 @@ extension KeyboardMappingEvaluating {
         nil
     }
 
+    func decisionWithoutFocus(
+        for stroke: KeyboardStroke,
+        bundleIdentifier: String?,
+        isSecureInput: Bool
+    ) -> FocusFreeDecision? {
+        nil
+    }
+
     func evaluate(_ stroke: KeyboardStroke) -> RuleDecision {
         evaluate(stroke, context: MappingContext())
     }
+}
+
+/// A decision made from the front app alone, with the context it used.
+struct FocusFreeDecision: Equatable, Sendable {
+    let context: MappingContext
+    let decision: RuleDecision
 }

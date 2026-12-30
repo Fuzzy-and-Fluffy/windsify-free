@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "Polarでライセンスとデバイスを管理";
 "Matching Command shortcut" = "対応するCommandショートカット";
 "Maximize height" = "高さを最大化";
-"Maximize or upper quarter" = "最大化または上側1/4";
+"Maximize, upper quarter, or half" = "最大化、上側1/4、または半分";
 "Minimize all" = "すべて最小化";
 "Move by word or paragraph" = "単語または段落単位で移動";
 "Move copied files" = "コピーしたファイルを移動";
@@ -192,7 +192,7 @@
 "Restore" = "復元";
 "Restore minimized" = "最小化したウィンドウを復元";
 "Restore or minimize" = "復元または最小化";
-"Restore, lower quarter, or minimize" = "復元、下側1/4、または最小化";
+"Restore, lower quarter, half, or minimize" = "復元、下側1/4、半分、または最小化";
 "Return here; window management starts automatically." = "ここに戻ると、ウィンドウ管理が自動的に開始されます。";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "「システム設定」＞「キーボード」＞「キーボードショートカット」＞「修飾キー」を確認してください。Windsify Macがこれらの設定を変更することはありません。";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "有効になっているショートカットを確認し、動作が重複する場合はそのアプリを一時停止または終了してください。Windsify Macが自動的に変更することはありません。";
@@ -502,3 +502,4 @@
 
 "What’s New" = "新機能";
 "No new features in this version." = "このバージョンに新機能はありません。";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "半分の状態で Win+上 または Win+下 を押すと上側または下側の1/4に移動し、反対のキーで半分に戻ります。Dock を別のディスプレイに移した後も同じです。タイトルバーをダブルクリックすると最大化し、続けてもう一度ダブルクリックすると元に戻ります（Word など）。アプリがすぐに応答しないとき、Win+矢印キーは少し後で自動的に再試行します。";

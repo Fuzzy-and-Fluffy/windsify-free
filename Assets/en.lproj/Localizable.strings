@@ -117,7 +117,7 @@
 "Manage license and devices in Polar" = "Manage license and devices in Polar";
 "Matching Command shortcut" = "Matching Command shortcut";
 "Maximize height" = "Maximize height";
-"Maximize or upper quarter" = "Maximize or upper quarter";
+"Maximize, upper quarter, or half" = "Maximize, upper quarter, or half";
 "Minimize all" = "Minimize all";
 "Move by word or paragraph" = "Move by word or paragraph";
 "Move copied files" = "Move copied files";
@@ -192,7 +192,7 @@
 "Restore" = "Restore";
 "Restore minimized" = "Restore minimized";
 "Restore or minimize" = "Restore or minimize";
-"Restore, lower quarter, or minimize" = "Restore, lower quarter, or minimize";
+"Restore, lower quarter, half, or minimize" = "Restore, lower quarter, half, or minimize";
 "Return here; window management starts automatically." = "Return here; window management starts automatically.";
 "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings." = "Review System Settings → Keyboard → Keyboard Shortcuts → Modifier Keys. Windsify Mac will not alter these settings.";
 "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically." = "Review its enabled shortcuts and pause or quit it if you observe duplicate actions. Windsify Mac will not change it automatically.";
@@ -502,3 +502,4 @@
 
 "What’s New" = "What’s New";
 "No new features in this version." = "No new features in this version.";
+"From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly." = "From a half, Win+Up and Win+Down reach the upper or lower quarter and the opposite key goes back to the half, also after the Dock has moved to another display. Double-clicking a title bar maximizes the window and a second double-click restores it, for example in Word. When an app does not respond at once, Win+arrow keys try again shortly.";
